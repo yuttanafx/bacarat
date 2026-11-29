@@ -959,23 +959,20 @@ function onWorker(e){
   renderPredict();
 }
 
-function spinColor(final){
-  const hero = document.querySelector("#predict .hero.sel") || document.querySelector("#predict .hero");
-  if (!hero) return;
-  const els = [hero.querySelector(".ball.big"), (hero.querySelector(".arc.sel") || hero.querySelector(".arc")), document.querySelector("#seqView .ball.ghost")].filter(Boolean);
-  const N = 3, seq = Array.from({ length: N }, (_, k) => ((N - 1 - k) % 2 === 0) ? final : (final === "B" ? "P" : "B"));
-  let at = 60;
-  seq.forEach((c, k) => {
-    at += 55 + k * 15;
-    setTimeout(() => {
-      if (!hero.isConnected) return;
-      els.forEach(el => {
-        el.classList.remove("B", "P"); el.classList.add(c);
-        if (el.classList.contains("ball")) el.textContent = el.classList.contains("ghost") ? "?" : c;
-      });
-    }, at);
-  });
+// ลูกบอลหมุนสลับสีระหว่างรอผลคำนวณจริงเท่านั้น (Worker / ฮุกสอง) พอผลมาถึงจะนิ่งที่ฝั่งที่คำนวณได้ทันที ไม่มีหน่วงปลอม
+let spinIv = null;
+function stopBallSpin(){ clearInterval(spinIv); spinIv = null; }
+function startBallSpin(){
+  stopBallSpin(); let k = 0;
+  spinIv = setInterval(() => {
+    const big = document.querySelector("#predict .hero .ball.big");
+    if (!big) { stopBallSpin(); return; }
+    const c = (k++ % 2) ? "B" : "P", ghost = document.querySelector("#seqView .ball.ghost");
+    big.classList.remove("B", "P"); big.classList.add(c); big.textContent = c;
+    if (ghost) { ghost.classList.remove("B", "P"); ghost.classList.add(c); ghost.textContent = "?"; }
+  }, 90);
 }
+function h2State(n){ if (predSrc() !== "hook2") return "off"; if (h2Pred && h2Pred.n === n) return h2Pred.err ? "err" : "ok"; return "pending"; } // ผลฮุกสองสำหรับตาที่ n
 let ghostPick = null, lastBeadN = -1, lastRevealN = -1;
 function renderBead(){
   const el = $("seqView"), n = data.length;
@@ -1019,7 +1016,7 @@ function fetchH2(){
     }
     clearTimeout(to);
     if (h2Abort === ac) { h2Abort = null; h2Wait = null; h2StopTick(); }
-    if (n === data.length) renderPredict();
+    if (n === data.length) { renderPredict(); if (predSrc() === "hook2") renderLive(); }
   }, 150);
 }
 
@@ -1027,15 +1024,15 @@ function renderPredict(){
   const box = $("predict"), n = data.length, s = nonTie(data);
   if (n < minN() || s.length < 5) {
     box.innerHTML = `<h3>คาดการณ์ตาถัดไป</h3><p class="note">ต้องมีข้อมูลอย่างน้อย ${minN()} ตา (ตอนนี้ ${n}) จึงจะแสดงคาดการณ์</p>`;
-    ghostPick = null; lastRevealN = -1; renderBead();
+    ghostPick = null; lastRevealN = -1; renderBead(); stopBallSpin();
     return;
   }
   if (!(h2Pred && h2Pred.n === n) || (h2Pred.needLogin && sessTok())) fetchH2();
   const hv = heavyFor(s);
-  if (!hv) { box.classList.add("calc"); renderBead(); return; } // รอ Worker คำนวณ: คงข้อความเดิมไว้ก่อน แล้ววาดใหม่เมื่อเสร็จ
+  if (!hv) { box.classList.add("calc"); renderBead(); startBallSpin(); return; } // รอ Worker คำนวณ: คงข้อความเดิมไว้ก่อน แล้ววาดใหม่เมื่อเสร็จ
   box.classList.remove("calc");
   const r = hv.pa;
-  const h2ok = !!(h2Pred && h2Pred.n === n && !h2Pred.err);
+  const h2ok = !!(h2Pred && h2Pred.n === n && !h2Pred.err), waitH2 = h2State(n) === "pending";
   const src = predSrc() === "hook2" && h2ok ? "hook2" : "local";
   const pBuse = src === "hook2" ? h2Pred.pB : r.pB;
   const pick = pBuse >= 0.5 ? "B" : "P", pp = pick === "B" ? pBuse : 1 - pBuse;
@@ -1053,7 +1050,7 @@ function renderPredict(){
     const tag = on => on ? " · ใช้อยู่" : "";
     const hTxt = H ? `${H.pk} ${pc(H.q)}` : (h2Pred && h2Pred.n === n && h2Pred.err ? esc(h2Pred.err) : 'กำลังรอ… <span class="h2wait">' + h2Elapsed() + ' วิ</span>');
     const sw = predSrc();
-    return `<div class="ringBox"><div class="hero two${play}${src ? " sel" : ""}"><svg viewBox="0 0 160 160" aria-hidden="true">${track(RO)}${track(RI)}${arc(RO, CO, H, src === "hook2")}${arc(RI, CI, L, src === "local")}</svg><span class="ball big ${pick}" aria-hidden="true">${pick}</span></div>
+    return `<div class="ringBox"><div class="hero two${play}${src ? " sel" : ""}"><svg viewBox="0 0 160 160" aria-hidden="true">${track(RO)}${track(RI)}${arc(RO, CO, H, src === "hook2")}${arc(RI, CI, L, src === "local")}</svg><span class="ball big ${pick}" aria-hidden="true">${waitH2 ? "?" : pick}</span></div>
       <div class="gameSw srcSw" role="group" aria-label="เลือกแหล่งคาดการณ์"><button type="button" data-src="local" aria-pressed="${sw === "local"}">ระบบเดิม</button><button type="button" data-src="hook2" aria-pressed="${sw === "hook2"}">ฮุกสอง</button></div>
       <div class="ringCap">วงนอก ฮุกสอง ${hTxt}${tag(src === "hook2")}<br>วงใน ระบบเดิม ${L.pk} ${pc(L.q)}${tag(src === "local")}</div></div>`;
   };
@@ -1088,11 +1085,11 @@ function renderPredict(){
       : `<div class="verdict"><b>AI เลือก ${aiPred.pick === "B" ? "Banker (B)" : "Player (P)"}</b> ความมั่นใจ ${pc(aiPred.prob)}<br>${esc(aiPred.reason)}</div>`;
   }
   lastPredict = { s, r, btText };
-  ghostPick = pick; renderBead();
-  const play = n !== lastRevealN ? " play" : ""; lastRevealN = n;
+  ghostPick = waitH2 ? null : pick; renderBead();
+  const play = !waitH2 && n !== lastRevealN ? " play" : ""; if (!waitH2) lastRevealN = n;
   const off = (427.3 * (1 - pp)).toFixed(1);
   const cfg = softCfg(), lv = cfg ? replayLive(cfg) : null;
-  const betLine = lv && !lv.waiting
+  const betLine = waitH2 ? `<div class="betline"><span>รอผลฮุกสอง แล้วจะบอกฝั่งที่ควรแทง…</span></div>` : lv && !lv.waiting
     ? (lv.dead ? `<div class="betline"><span>เงินหมดแล้ว ไม่มีเดิมพันต่อ</span></div>`
       : `<div class="betline"><span class="coin bump">${money(lv.nextBet)}</span><span>เดิมพันตาถัดไปบน <b>${lv.nextSide === "B" ? "Banker" : "Player"}</b> ตามกลยุทธ์ที่ตั้งไว้</span></div>`)
     : "";
@@ -1103,8 +1100,8 @@ function renderPredict(){
     <div class="heroWrap">
       ${ringsHtml()}
       <div class="heroTxt">
-        <b>${pick === "B" ? "Banker (B)" : "Player (P)"}</b>
-        <span>${near ? "ใกล้เคียงกัน แทบแยกไม่ออก" : src === "hook2" ? "ฝั่งที่ฮุกสองเลือก" : "ฝั่งที่วิธีรวมเลือก"} · ${pc(pp)} (ไม่นับ Tie)<br>วงแหวนเต็มครึ่งวง = 50% = เท่ากับเดา<br>โอกาสออก Tie ~9.5% ทุกตา ไม่เกี่ยวกับประวัติ</span>
+        <b>${waitH2 ? "กำลังรอผลฮุกสอง…" : pick === "B" ? "Banker (B)" : "Player (P)"}</b>
+        <span>${waitH2 ? 'ผลจะขึ้นทันทีที่คำนวณเสร็จ <span class="h2wait">' + h2Elapsed() + ' วิ</span><br>' : ""}${near ? "ใกล้เคียงกัน แทบแยกไม่ออก" : src === "hook2" ? "ฝั่งที่ฮุกสองเลือก" : "ฝั่งที่วิธีรวมเลือก"} · ${pc(pp)} (ไม่นับ Tie)<br>วงแหวนเต็มครึ่งวง = 50% = เท่ากับเดา<br>โอกาสออก Tie ~9.5% ทุกตา ไม่เกี่ยวกับประวัติ</span>
         ${srcLines}
         ${betLine}
       </div>
@@ -1114,7 +1111,7 @@ function renderPredict(){
     <div class="row"><button id="aiPredict">ให้ AI ชี้ตาถัดไป</button></div>
     ${aiHtml}
     <p class="note">ตัวเลขนี้เป็นการสรุปประวัติ ไม่ใช่การรู้ล่วงหน้า ไพ่แต่ละตาเป็นอิสระต่อกัน แม้ทายถูกบ่อยกว่า ค่าคาดหวังการเดิมพันก็ยังติดลบ AI ใช้ API key จากช่องด้านล่าง</p>`;
-  if (play) spinColor(pick);
+  if (waitH2) startBallSpin(); else stopBallSpin();
 }
 
 let lastPredict = null;
@@ -1218,7 +1215,9 @@ function replayLive(c){
   let nextSide;
   if (mode === "predict") {
     const sNow = nonTie(data);
-    nextSide = data.length >= mn && sNow.length >= 5 ? (predictAll(sNow).pB >= 0.5 ? "B" : "P") : null;
+    const h2s = h2State(data.length), ready = data.length >= mn && sNow.length >= 5;
+    if (ready && h2s === "pending") return { rows, bal, reached, dead: bal <= 0.0001, waiting: true, h2wait: true, nextBet: Math.min(st.bet(), bal), nextSide: null, mode, mn }; // รอผลฮุกสอง ยังไม่บอกฝั่ง
+    nextSide = !ready ? null : ((h2s === "ok" ? h2Pred.pB : predictAll(sNow).pB) >= 0.5 ? "B" : "P"); // ฝั่งเดียวกับลูกบอลเสมอ
   } else nextSide = pickSide(c.side, last);
   return { rows, bal, reached, dead: bal <= 0.0001, waiting: nextSide === null, nextBet: Math.min(st.bet(), bal), nextSide, mode, mn };
 }
@@ -1233,7 +1232,7 @@ function renderLive(){
   const ballSide = s => `<span class="ball sm ${s}">${s}</span>`;
   const cells = (arr, f) => Array.from({ length: 8 }, (_, i) => `<td>${arr[i] ? f(arr[i]) : "–"}</td>`).join("");
   const head = Array.from({ length: 8 }, (_, i) => `<th>ตา ${i + 1}</th>`).join("");
-  const nextCard = rp.waiting ? `<b style="font-size:1rem">รอข้อมูลครบ ${rp.mn} ตา</b>` : rp.dead ? `<b class="neg">0 (เงินหมด)</b>` : `<b class="bump chip"><span class="coin">${money(rp.nextBet)}</span> ${ballSide(rp.nextSide)}</b>`;
+  const nextCard = rp.waiting ? `<b style="font-size:1rem">${rp.h2wait ? "รอผลฮุกสอง…" : "รอข้อมูลครบ " + rp.mn + " ตา"}</b>` : rp.dead ? `<b class="neg">0 (เงินหมด)</b>` : `<b class="bump chip"><span class="coin">${money(rp.nextBet)}</span> ${ballSide(rp.nextSide)}</b>`;
   const tail = rp.rows.slice(-100).reverse().map(x => `<tr><td>${x.i}</td><td>${ballSide(x.r)}</td><td>${ballSide(x.side)}</td><td>${money(x.bet)}</td>
       <td class="${x.o === "W" ? "pos" : x.o === "L" ? "neg" : ""}">${x.o === "T" ? (x.d ? "เสมอ " + signed(Math.round(x.d * 100) / 100) : "เสมอ") : signed(Math.round(x.d * 100) / 100)}</td><td>${money(Math.round(x.bal * 100) / 100)}</td></tr>`).join("");
   box.innerHTML = `
