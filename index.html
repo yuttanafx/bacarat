@@ -626,7 +626,7 @@ let data = [];
 const saveData = () => { store.set("bacc_data", data.join("")); try { h3Sync(); } catch {} };
 
 /* ---------- Hook 3: ส่งผลสดทุกตาเข้า Firebase (ส่งแบบไม่รอคำตอบ ไม่ทำให้ปุ่มช้า, ส่งไม่สำเร็จจะเก็บคิวไว้ลองใหม่) ---------- */
-const FEATURE_HOOK3 = false; // สวิตช์เดียวของ Hook 3: false = ซ่อนและไม่ส่งอะไรเลย (ต้องการใช้ ให้เปลี่ยนเป็น true)
+const FEATURE_HOOK3 = true; // สวิตช์เดียวของ Hook 3: false = ซ่อนและไม่ส่งอะไรเลย (ต้องการใช้ ให้เปลี่ยนเป็น true)
 const H3 = { busy: false, timer: null, sent: 0, err: "", note: "" };
 const h3Cfg = () => { try { return JSON.parse(store.get("bacc_h3cfg") || "{}"); } catch { return {}; } };
 const h3Url = c => (c.url || "").trim() || (/^https?:/.test(location.protocol) ? location.origin + "/api/hook3" : "");
