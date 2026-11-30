@@ -178,6 +178,17 @@ dialog#loginDlg h2{margin:0 0 4px}#loginErr{color:var(--red);min-height:1.2em;ma
           <option value="counter">สวนผลล่าสุด</option>
                   <option value="predict">ตามคาดการณ์ของระบบ (จากการวิเคราะห์ข้อมูล)</option>
         </select></div>
+      <div><label for="stopN">หยุดคาดการณ์ (ลูกบอล Lab) เมื่อผิดติดกัน</label>
+        <select id="stopN">
+          <option value="0">ไม่หยุด</option>
+          <option value="3">3 ไม้</option>
+          <option value="4">4 ไม้</option>
+          <option value="5" selected>5 ไม้</option>
+          <option value="6">6 ไม้</option>
+          <option value="8">8 ไม้</option>
+          <option value="10">10 ไม้</option>
+        </select>
+        <p class="note" style="margin:4px 0 0">ตามสีลูกบอลแล้วผิดติดกันครบจำนวนนี้ ลูกบอลเป็นสีเทาไปจนจบกระดาน (Tie ไม่นับ)</p></div>
   </div>
   <div class="dtOnly" style="margin-top:10px"><label for="tieRule">กติกาเมื่อออกเสมอ (เสือมังกร)</label>
     <select id="tieRule">
@@ -251,19 +262,6 @@ dialog#loginDlg h2{margin:0 0 4px}#loginErr{color:var(--red);min-height:1.2em;ma
         <option value="20">20 ตา</option>
         <option value="30" selected>30 ตา</option>
       </select>
-    </div>
-    <div style="max-width:260px;margin-top:10px">
-      <label for="stopN">ลูกบอล Lab: หยุดคาดการณ์เมื่อผิดติดกัน</label>
-      <select id="stopN">
-        <option value="0">ไม่หยุด</option>
-        <option value="3">3 ไม้</option>
-        <option value="4">4 ไม้</option>
-        <option value="5" selected>5 ไม้</option>
-        <option value="6">6 ไม้</option>
-        <option value="8">8 ไม้</option>
-        <option value="10">10 ไม้</option>
-      </select>
-      <div class="note">ตามสีลูกบอลแล้วผิดติดกันครบจำนวนนี้ ลูกบอลเป็นสีเทาไปจนจบกระดานนี้ (Tie ไม่นับ)</div>
     </div>
     <div style="max-width:260px;margin-top:10px">
       <label for="predSrc">ใช้ผลคาดการณ์จาก</label>
@@ -2305,7 +2303,7 @@ renderData();
 
 /* ---- ตั้งค่ากลยุทธ์และยอดเงิน (ป๊อปอัพ ตกลง = บันทึกแล้วปิด) ---- */
 (function(){
-  const IDS = ["balance", "unit", "cap", "strategy", "side", "tieRule"], dlg = $("cfgDlg"), KEY = "bacc_cfg";
+  const IDS = ["balance", "unit", "cap", "strategy", "side", "tieRule", "stopN"], dlg = $("cfgDlg"), KEY = "bacc_cfg";
   const txt = id => { const el = $(id); return el.tagName === "SELECT" ? el.options[el.selectedIndex].text : el.value; };
   const save = () => { const o = {}; IDS.forEach(id => { o[id] = $(id).value; }); store.set(KEY, JSON.stringify(o)); };
   function summary(){
@@ -2602,7 +2600,7 @@ if (GAME === "dt") {
     }
   } catch {}
   { const m = document.getElementById("minN"); if (m) m.addEventListener("change", () => paint()); }
-  { const m = document.getElementById("stopN"); if (m) { try { const v = localStorage.getItem("bacLabStopN"); if (v !== null) m.value = v; } catch {} m.addEventListener("change", () => { try { localStorage.setItem("bacLabStopN", m.value); } catch {} paint(); }); } }
+  { const m = document.getElementById("stopN"); if (m) m.addEventListener("change", () => paint()); }
   // เฉพาะแอดมิน: ตรวจ role กับเซิร์ฟเวอร์ (/api/me) แล้วค่อยแสดงเมนู Lab และลูกบอล
   let lastTok = null;
   async function adminCheck(){
