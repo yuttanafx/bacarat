@@ -348,7 +348,7 @@ dialog#loginDlg h2{margin:0 0 4px}#loginErr{color:var(--red);min-height:1.2em;ma
     </div>
     <div id="hookStatus" class="note"></div>
     </details>
-    <details class="fold" id="h3Box"><summary>Hook 3 · ส่งผลสดทุกตาเข้า Firebase</summary>
+    <details class="fold" id="h3Box" hidden><summary>Hook 3 · ส่งผลสดทุกตาเข้า Firebase</summary>
     <p class="note">ทุกครั้งที่กรอกผลแต่ละตา (หรือกดลบตาล่าสุด) ระบบส่งขึ้นเซิร์ฟเวอร์เพื่อบันทึกลง Firebase (Firestore) แล้วส่งต่อไปวิเคราะห์ตามที่ตั้งไว้ฝั่งเซิร์ฟเวอร์ ส่งแบบไม่รอคำตอบ ไม่ทำให้ปุ่มช้า ถ้าเน็ตหลุดจะเก็บคิวไว้ส่งทีหลังอัตโนมัติ ต้องเข้าสู่ระบบสมาชิกก่อน ไม่ต้องใส่โทเคนลับในหน้านี้ ตอนเปิดใช้จะเริ่มส่งตั้งแต่ตาถัดไป ไม่ส่งย้อนหลัง</p>
     <label style="font-weight:400"><input type="checkbox" id="h3On"> ส่งสดทุกตาเข้า Firebase</label>
     <div class="grid" style="margin-top:8px">
@@ -363,6 +363,18 @@ dialog#loginDlg h2{margin:0 0 4px}#loginErr{color:var(--red);min-height:1.2em;ma
     <div class="row"><button class="ghost" id="gdTest">เรียก gamedata365 ตอนนี้</button><button class="ghost" id="gdCopy">คัดลอกผลลัพธ์</button></div>
     <div id="gdStatus" class="note" aria-live="polite"></div>
     <textarea id="gdOut" readonly rows="12" style="font-family:ui-monospace,Menlo,monospace;font-size:.8rem" placeholder="ผลลัพธ์จะขึ้นที่นี่"></textarea>
+    <h3 style="margin:14px 0 4px;font-size:1rem">ดึงผลสดมาเป็นข้อมูลของคุณ</h3>
+    <p class="note">ระบบจะค้นในข้อมูลที่ได้จาก gamedata365 หาลำดับผล (B/P/T, Banker/Player/Tie, 庄/闲/和 ฯลฯ) ของแต่ละโต๊ะ ให้คุณเลือกโต๊ะ ดูตัวอย่าง แล้วโหลดเข้าเป็นข้อมูลปัจจุบัน จากนั้นเปิด "ติดตามสด" ให้เพิ่มตาใหม่เองเมื่อมีผลออก ถ้าตรวจไม่พบ ให้คัดลอกผลลัพธ์ด้านบนไปให้ผมดูโครงสร้างจริง</p>
+    <div class="row"><button class="ghost" id="gdDetect">ตรวจหาลำดับผลในข้อมูลที่ดึงมา</button></div>
+    <label for="gdPick">โต๊ะ / ลำดับที่ตรวจพบ</label><select id="gdPick"><option value="">(ยังไม่ได้ตรวจ)</option></select>
+    <label style="margin-top:8px;font-weight:400"><input type="checkbox" id="gdRev"> ตาล่าสุดอยู่ต้นรายการ (กลับลำดับ)</label>
+    <div id="gdPrev" class="note" style="word-break:break-all"></div>
+    <div class="row"><button id="gdLoad">โหลดกระดานนี้เป็นข้อมูลปัจจุบัน</button></div>
+    <div class="grid" style="margin-top:8px;align-items:end">
+      <div><label style="font-weight:400"><input type="checkbox" id="gdFollow"> ติดตามสด (เพิ่มตาใหม่อัตโนมัติ)</label></div>
+      <div><label for="gdEvery">เช็กทุก</label><select id="gdEvery"><option value="5">5 วินาที</option><option value="10" selected>10 วินาที</option><option value="20">20 วินาที</option><option value="30">30 วินาที</option></select></div>
+    </div>
+    <div id="gdLive" class="note" aria-live="polite"></div>
     </details>
   </section>
 
@@ -614,6 +626,7 @@ let data = [];
 const saveData = () => { store.set("bacc_data", data.join("")); try { h3Sync(); } catch {} };
 
 /* ---------- Hook 3: ส่งผลสดทุกตาเข้า Firebase (ส่งแบบไม่รอคำตอบ ไม่ทำให้ปุ่มช้า, ส่งไม่สำเร็จจะเก็บคิวไว้ลองใหม่) ---------- */
+const FEATURE_HOOK3 = false; // สวิตช์เดียวของ Hook 3: false = ซ่อนและไม่ส่งอะไรเลย (ต้องการใช้ ให้เปลี่ยนเป็น true)
 const H3 = { busy: false, timer: null, sent: 0, err: "", note: "" };
 const h3Cfg = () => { try { return JSON.parse(store.get("bacc_h3cfg") || "{}"); } catch { return {}; } };
 const h3Url = c => (c.url || "").trim() || (/^https?:/.test(location.protocol) ? location.origin + "/api/hook3" : "");
@@ -626,7 +639,7 @@ function h3Status(){
   el.textContent = !c.on ? "ปิดอยู่" : (H3.err || "พร้อม") + " · ส่งแล้ว " + H3.sent + " ตา (รอบนี้) · ค้างในคิว " + q.length + " คำขอ" + (H3.note ? " · " + H3.note : "");
 }
 function h3Sync(){
-  const c = h3Cfg(); if (!c.on) return;
+  const c = h3Cfg(); if (!FEATURE_HOOK3 || !c.on) return;
   const now = data.join(""), last = store.get("bacc_h3last");
   if (last === null) { store.set("bacc_h3last", now); return; }   // เพิ่งเปิดใช้: ไม่ส่งย้อนหลัง
   if (now === last) return;
@@ -647,7 +660,7 @@ function h3Sync(){
 }
 async function h3Flush(){
   const c = h3Cfg(), url = h3Url(c);
-  if (!c.on) return;
+  if (!FEATURE_HOOK3 || !c.on) return;
   if (!url) { H3.err = "ไม่มี URL (เปิดผ่านไฟล์ ให้กรอก URL ของเว็บบน Vercel)"; h3Status(); return; }
   if (H3.busy) return; H3.busy = true; clearTimeout(H3.timer);
   try {
@@ -2250,6 +2263,7 @@ renderData();
 /* ---------- ตั้งค่า Hook 3 ---------- */
 (function h3Init(){
   const on = $("h3On"), url = $("h3Url"), tb = $("h3Table"); if (!on) return;
+  $("h3Box").hidden = !FEATURE_HOOK3; if (!FEATURE_HOOK3) return;
   const c0 = h3Cfg(); on.checked = !!c0.on; url.value = c0.url || ""; tb.value = c0.table || "";
   const save = () => { const was = !!h3Cfg().on; store.set("bacc_h3cfg", JSON.stringify({ on: on.checked, url: url.value.trim(), table: tb.value.trim() }));
     if (on.checked && !was) { store.set("bacc_h3last", data.join("")); H3.err = ""; }   // เปิดใช้: เริ่มนับจากตาปัจจุบัน
@@ -2268,6 +2282,49 @@ renderData();
   h3Status(); if (c0.on && h3Queue().length) h3Flush();
 })();
 
+/* ---------- ดึงผลสดจาก gamedata365 (ตรวจหาลำดับผลในข้อมูลเอง เพราะยังไม่ทราบโครงสร้างจริงของ API) ---------- */
+const GD_MAP = new Map(Object.entries({ b: "B", banker: "B", bank: "B", p: "P", player: "P", t: "T", tie: "T", draw: "T", "庄": "B", "莊": "B", "闲": "P", "閒": "P", "和": "T", "เจ้ามือ": "B", "ผู้เล่น": "P", "เสมอ": "T" }));
+const gdTok = v => { if (typeof v !== "string") return null; const k = v.trim().toLowerCase().replace(/[_\-\s]+/g, " ").replace(/ (win|wins|won)$/, ""); return GD_MAP.get(k) || null; };
+const GD_RES_KEYS = ["winner", "result", "outcome", "win", "side", "res", "r"], GD_ORD_KEYS = ["round", "roundNo", "round_no", "no", "index", "seq", "id", "ts", "timestamp", "time", "created_at", "createdAt"], GD_NAME_KEYS = ["name", "title", "tableName", "table_name", "table", "tableId", "table_id", "id", "code"];
+function gdElTok(x){ if (typeof x === "string") return gdTok(x); if (x && typeof x === "object") for (const k of GD_RES_KEYS) { const t = gdTok(x[k]); if (t) return t; } return null; }
+function gdOrder(x){ if (!x || typeof x !== "object") return null; for (const k of GD_ORD_KEYS) { const v = x[k]; if (typeof v === "number" && isFinite(v)) return v; if (typeof v === "string" && v) { const n = Number(v); if (isFinite(n)) return n; const d = Date.parse(v); if (isFinite(d)) return d; } } return null; }
+function gdExtract(root){
+  const out = [];
+  (function walk(node, path, name, depth){
+    if (depth > 8 || out.length >= 60) return;
+    if (typeof node === "string") { const m = node.replace(/[\s,;|\-]+/g, ""); if (/^[bptBPT]{6,}$/.test(m)) out.push({ path, name, seq: m.toUpperCase(), sorted: false }); return; }
+    if (Array.isArray(node)) {
+      if (node.length >= 6) {
+        const toks = node.map(gdElTok), good = toks.filter(Boolean).length;
+        if (good >= node.length * 0.9) {
+          let items = node.map((x, i) => ({ t: toks[i], k: gdOrder(x) })).filter(o => o.t), sorted = items.every(o => o.k !== null);
+          if (sorted) items = items.slice().sort((a, b) => a.k - b.k);
+          out.push({ path, name, seq: items.map(o => o.t).join(""), sorted }); return;
+        }
+      }
+      node.forEach((x, i) => walk(x, path + "[" + i + "]", name, depth + 1)); return;
+    }
+    if (node && typeof node === "object") {
+      let nm = name; for (const k of GD_NAME_KEYS) { const v = node[k]; if ((typeof v === "string" || typeof v === "number") && String(v).length <= 40) { nm = String(v); break; } }
+      for (const k of Object.keys(node)) walk(node[k], path + "." + k, nm, depth + 1);
+    }
+  })(root, "", "", 0);
+  const seen = new Set(), res = [];
+  for (const c of out) { const key = (c.name || "") + "|" + c.path.replace(/\[\d+\]/g, "[]"), sig = key + "|" + c.seq; if (seen.has(sig)) continue; seen.add(sig); res.push({ ...c, key }); }
+  return res;
+}
+const GD = { cands: [], baseline: null, timer: null, busy: false };
+const gdSeq = (c, rev) => rev && !c.sorted ? [...c.seq].reverse().join("") : c.seq;
+async function gdFetch(){
+  if (!/^https?:/.test(location.protocol)) throw new Error("เปิดผ่านไฟล์ในเครื่องไม่ได้ ต้องเปิดจากเว็บบน Vercel");
+  const tok = sessTok(); if (!tok) throw new Error("ต้องเข้าสู่ระบบสมาชิกก่อน");
+  const r = await fetch(location.origin + "/api/gd365", { headers: { Authorization: "Bearer " + tok } }), j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.ok) throw new Error(j.error || "HTTP " + r.status);
+  return j.data;
+}
+// หาตาใหม่ระหว่างลำดับที่เห็นครั้งก่อน (a) กับครั้งนี้ (b): รองรับทั้งแบบต่อท้ายและแบบหน้าต่างเลื่อน (ตาเก่าหลุดออกจากหน้าต่าง)
+function gdNew(a, b){ for (let k = Math.min(a.length, b.length); k >= 3; k--) if (a.endsWith(b.slice(0, k))) return b.slice(k); return null; }
+
 /* ---------- ทดสอบ gamedata365 ผ่านเซิร์ฟเวอร์ ---------- */
 (function gdInit(){
   const btn = $("gdTest"); if (!btn) return;
@@ -2284,6 +2341,44 @@ renderData();
       st.textContent = (r.ok ? "สำเร็จ" : "ไม่สำเร็จ") + " · HTTP " + r.status + " · " + ((performance.now() - t0) / 1000).toFixed(1) + " วิ · " + shown.length.toLocaleString() + " ตัวอักษร" + (cut ? " (แสดงบางส่วน)" : "");
     } catch (e) { st.textContent = "ติดต่อเซิร์ฟเวอร์ไม่ได้: " + e.message; }
   };
+  const pick = $("gdPick"), prev = $("gdPrev"), live = $("gdLive"), rev = $("gdRev");
+  const chosen = () => GD.cands.find(c => c.key === pick.value) || null;
+  const showPrev = () => { const c = chosen(); if (!c) { prev.textContent = ""; return; } const q = gdSeq(c, rev.checked); prev.textContent = q.length + " ตา" + (c.sorted ? " (เรียงตามเลขตา/เวลาในข้อมูลให้แล้ว)" : "") + " · 40 ตาสุดท้าย: " + q.slice(-40); };
+  $("gdDetect").onclick = async () => {
+    st.textContent = "กำลังดึงและตรวจหา…";
+    try {
+      GD.cands = gdExtract(await gdFetch());
+      pick.innerHTML = ""; GD.cands.forEach(c => { const o = document.createElement("option"); o.value = c.key; o.textContent = (c.name ? c.name + " · " : "") + (c.path || "(ราก)") + " (" + c.seq.length + " ตา)"; pick.appendChild(o); });
+      if (!GD.cands.length) { pick.innerHTML = '<option value="">(ไม่พบ)</option>'; st.textContent = "ไม่พบลำดับผลที่อ่านได้ในข้อมูลนี้ กดปุ่มด้านบนแล้วคัดลอกผลลัพธ์ไปให้ผมดูโครงสร้างจริง (ผลที่เป็นตัวเลขรหัส เช่น 1/2/3 ระบบไม่เดาความหมายให้)"; }
+      else st.textContent = "พบ " + GD.cands.length + " ลำดับ เลือกโต๊ะแล้วกด \"โหลดกระดานนี้\" (ตรวจดูตัวอย่างว่าตรงกับของจริงก่อน)";
+      showPrev();
+    } catch (e) { st.textContent = "ไม่สำเร็จ: " + e.message; }
+  };
+  pick.onchange = showPrev; rev.onchange = showPrev;
+  $("gdLoad").onclick = () => {
+    const c = chosen(); if (!c) { st.textContent = "ยังไม่ได้เลือกลำดับ (กด \"ตรวจหา\" ก่อน)"; return; }
+    if (GAME === "dt") { st.textContent = "API นี้เป็นของ" + "บา\u200bคาร่า" + " สลับเป็นโหมด" + "บา\u200bคาร่า" + "ก่อนจึงจะโหลดได้"; return; } /* มีอักขระล่องหนกลางคำ กันตัวเปลี่ยนชื่อโหมดเสือมังกรแก้คำนี้ */
+    const q = gdSeq(c, rev.checked).slice(-300);
+    if (data.length && !confirm("แทนที่ข้อมูลปัจจุบัน " + data.length + " ตา ด้วยกระดานนี้ " + q.length + " ตาหรือไม่?")) return;
+    data = [...q]; saveData(); renderData(); GD.baseline = gdSeq(c, rev.checked);
+    st.textContent = "โหลดแล้ว " + q.length + " ตา" + ($("gdFollow").checked ? "" : " · เปิด \"ติดตามสด\" เพื่อเพิ่มตาใหม่อัตโนมัติ");
+  };
+  async function tick(){
+    if (GD.busy) return; GD.busy = true;
+    try {
+      const c0 = chosen(); if (!c0 || GD.baseline === null) { live.textContent = "ยังไม่ได้โหลดกระดาน กด \"โหลดกระดานนี้\" ก่อน"; return; }
+      const c = gdExtract(await gdFetch()).find(x => x.key === c0.key);
+      if (!c) { live.textContent = "ไม่พบโต๊ะนี้ในข้อมูลล่าสุด · " + new Date().toLocaleTimeString(); return; }
+      const q = gdSeq(c, rev.checked), add = q === GD.baseline ? "" : gdNew(GD.baseline, q);
+      if (add === null) { GD.baseline = q; live.textContent = "ลำดับในข้อมูลไม่ต่อเนื่องกับครั้งก่อน (อาจขึ้นกระดานใหม่) ยังไม่เพิ่มอัตโนมัติ กด \"โหลดกระดานนี้\" เพื่อเริ่มกระดานใหม่ · " + new Date().toLocaleTimeString(); return; }
+      if (add) { addResults([...add]); live.textContent = "เพิ่ม " + add.length + " ตาใหม่ (" + add.slice(-10) + ") · " + new Date().toLocaleTimeString(); }
+      else live.textContent = "ยังไม่มีตาใหม่ · เช็กล่าสุด " + new Date().toLocaleTimeString();
+      GD.baseline = q;
+    } catch (e) { live.textContent = "เช็กไม่สำเร็จ: " + e.message; }
+    finally { GD.busy = false; }
+  }
+  const setFollow = () => { clearInterval(GD.timer); GD.timer = null; if ($("gdFollow").checked) { tick(); GD.timer = setInterval(tick, Math.max(5, Number($("gdEvery").value) || 10) * 1000); } else live.textContent = "หยุดติดตามแล้ว"; };
+  $("gdFollow").onchange = setFollow; $("gdEvery").onchange = () => { if ($("gdFollow").checked) setFollow(); };
   $("gdCopy").onclick = async () => {
     if (!out.value) { st.textContent = "ยังไม่มีผลลัพธ์ให้คัดลอก"; return; }
     try { await navigator.clipboard.writeText(out.value); st.textContent = "คัดลอกแล้ว"; } catch { out.select(); st.textContent = "เลือกข้อความให้แล้ว กด Ctrl+C (หรือกดค้างแล้วเลือกคัดลอกบนมือถือ)"; }
