@@ -2556,7 +2556,7 @@ if (GAME === "dt") {
   let dismissed = +(sessionStorage.getItem("labBallX") || 0);
   const pc = v => (v * 100).toFixed(1) + "%";
   function paint(){
-    if (!window.__labAdmin) { el.hidden = true; return; }                          // เฉพาะแอดมิน
+    if (!window.__labUser) { el.hidden = true; return; }                           // ต้องล็อกอิน (แอดมินหรือสมาชิก)
     let d = null; try { d = JSON.parse(localStorage.getItem(KEY) || "null"); } catch {}
     if (GAME !== "bac") { el.hidden = true; return; }
     if (!d || !d.p) d = { p: { B: 0.4586, P: 0.4462, T: 0.0952 }, cnt: LAB_FRESH.split(",").map(Number), rem: 1024, n: data.length, at: 1, syn: true };   // ยังไม่เคยมีค่าจาก lab
@@ -2604,13 +2604,13 @@ if (GAME === "dt") {
   } catch {}
   { const m = document.getElementById("minN"); if (m) m.addEventListener("change", () => paint()); }
   { const m = document.getElementById("stopN"); if (m) m.addEventListener("change", () => { paint(); try { renderPredict(); } catch {} }); }
-  // เฉพาะแอดมิน: ตรวจ role กับเซิร์ฟเวอร์ (/api/me) แล้วค่อยแสดงเมนู Lab และลูกบอล
+  // ตรวจสิทธิ์กับเซิร์ฟเวอร์ (/api/me): ลูกบอลแสดงให้ทุกคนที่ล็อกอิน, เมนู Lab เห็นเฉพาะแอดมิน
   let lastTok = null;
   async function adminCheck(){
     let tok = ""; try { tok = (JSON.parse(localStorage.getItem("bacc_session") || "null") || {}).token || ""; } catch {}
-    lastTok = tok; let ok = false;
-    if (tok) { try { const r = await fetch("/api/me", { headers: { Authorization: "Bearer " + tok } }); const j = await r.json().catch(() => ({})); ok = !!(j.ok && j.user && j.user.role === "admin"); } catch {} }
-    window.__labAdmin = ok; const nav = document.getElementById("navLab"); if (nav) nav.hidden = !ok; paint();
+    lastTok = tok; let ok = false, user = false;
+    if (tok) { try { const r = await fetch("/api/me", { headers: { Authorization: "Bearer " + tok } }); const j = await r.json().catch(() => ({})); user = !!(j.ok && j.user); ok = user && j.user.role === "admin"; } catch {} }
+    window.__labUser = user; window.__labAdmin = ok; const nav = document.getElementById("navLab"); if (nav) nav.hidden = !ok; paint();
   }
   window.labAdminCheck = adminCheck;
   setInterval(() => { let t = ""; try { t = (JSON.parse(localStorage.getItem("bacc_session") || "null") || {}).token || ""; } catch {} if (t !== lastTok) adminCheck(); }, 1500);  // ล็อกอิน/ออกจากระบบ
