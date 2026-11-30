@@ -106,7 +106,7 @@ th{color:var(--muted);font-weight:600}
 #labBall[hidden]{display:none}
 #labBall .lw{position:relative;width:74px;height:74px}#labBall .lb{box-sizing:border-box;flex:none;width:74px;height:74px;min-height:0;max-width:none;margin:0;border-radius:50%;border:3px solid rgba(255,255,255,.85);box-shadow:0 4px 16px rgba(0,0,0,.35);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font:inherit;line-height:1.05;cursor:pointer;padding:0}
 #labBall .lb b{font-size:1.35rem}#labBall .lb span{font-size:.8rem;font-weight:600}#labBall .lb i{font-style:normal;font-size:.6rem;letter-spacing:.06em;opacity:.9;font-weight:600}
-#labBall .lb.B{background:#d6455a}#labBall .lb.P{background:#2563eb}
+#labBall .lb.B{background:#d6455a}#labBall .lb.P{background:#2563eb}#labBall .lb.W{background:#64748b}
 #labBall .lt{background:var(--panel);color:var(--muted);border:1px solid var(--line);border-radius:10px;padding:0 7px;font-size:.68rem;line-height:1.5;white-space:nowrap}
 #labBall .lx{position:absolute;top:-4px;right:-4px;min-height:0;width:22px;height:22px;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--muted);font:inherit;font-size:.8rem;line-height:1;padding:0;cursor:pointer}
 @media (min-width:900px){#labBall{right:28px;bottom:28px}#labBall .lw,#labBall .lb{width:96px;height:96px}#labBall .lb b{font-size:1.9rem}#labBall .lb span{font-size:1rem}#labBall .lb i{font-size:.72rem}#labBall .lt{font-size:.8rem}}
@@ -636,6 +636,11 @@ let data = [];
 const saveData = () => { store.set("bacc_data", data.join("")); try { h3Sync(); } catch {} try { labSync(); } catch {} };
 
 /* ---------- ต่อผลที่กรอกหน้าแรกเข้า Lab แล้วให้ลูกบอลเด้ง (บาคาร่าเท่านั้น) ---------- */
+// เลือกฝั่งที่ "เสียเปรียบน้อยกว่า" ตามค่าจ่ายจริง (Banker จ่าย 0.95, Player จ่าย 1) ไม่ใช่แค่ฝั่งที่ความน่าจะเป็นสูงกว่า
+// เพราะ Banker มีความน่าจะเป็นสูงกว่า Player อยู่แล้วเกือบทุกสภาพไพ่ (เทียบตรง ๆ จะได้ Banker เกือบ 100%)
+const labEV = p => ({ B: 0.95 * p.B - p.P, P: p.P - p.B });
+const labPick = p => { const e = labEV(p); return e.B >= e.P ? "B" : "P"; };
+const LAB_FRESH = "128,32,32,32,32,32,32,32,32,32";
 function labPred(c){ // ความน่าจะเป็นตาถัดไปจากไพ่ที่เหลือ (นับทุกลำดับ เหมือนใน lab)
   const r = { B: 0, P: 0, T: 0 }; let T = c.reduce((a, b) => a + b, 0); if (T < 6) return null;
   const fin = (p, pt, bt) => { if (pt > bt) r.P += p; else if (bt > pt) r.B += p; else r.T += p; };
@@ -2538,9 +2543,12 @@ if (GAME === "dt") {
     if (!d || !d.p || !Number.isFinite(+d.p.B) || Date.now() - d.at > 6 * 3600e3 || d.at <= dismissed) { el.hidden = true; return; }
     const need = parseInt((document.getElementById("minN") || {}).value, 10) || 0;   // ใช้ค่าเดียวกับ "แสดงคาดการณ์เมื่อมีข้อมูลอย่างน้อย"
     if ((+d.n || 0) < need) { el.hidden = true; return; }
-    const top = d.p.B >= d.p.P ? "B" : "P", nm = top === "B" ? "Banker" : "Player";
-    el.innerHTML = '<div class="lw"><button class="lb ' + top + '" type="button" aria-label="Lab คาดการณ์ ' + nm + ' ' + pc(+d.p[top]) + '"><i>LAB</i><b>' + top + '</b><span>' + pc(+d.p[top]) + '</span></button><button class="lx" type="button" aria-label="ปิด">✕</button></div>' +
-      '<div class="lt">Lab · B ' + pc(+d.p.B) + ' · P ' + pc(+d.p.P) + ' · T ' + pc(+d.p.T) + '</div>';
+    const fresh = Array.isArray(d.cnt) && d.cnt.join(",") === LAB_FRESH;            // ยังไม่มีไพ่ใบไหนถูกกรอกใน Lab: ผลที่กรอกหน้าแรกไม่บอกว่าไพ่อะไรออก
+    const ev = labEV(d.p), evTxt = 'EV B ' + (ev.B * 100).toFixed(2) + '% · P ' + (ev.P * 100).toFixed(2) + '%';
+    const top = fresh ? "W" : labPick(d.p), nm = top === "B" ? "Banker" : top === "P" ? "Player" : "ยังไม่มีข้อมูลไพ่";
+    el.innerHTML = '<div class="lw"><button class="lb ' + top + '" type="button" aria-label="Lab คาดการณ์ ' + nm + (top === "W" ? "" : ' ' + pc(+d.p[top])) + '"><i>LAB</i><b>' + (top === "W" ? "—" : top) + '</b><span>' + (top === "W" ? "ไม่มีไพ่" : pc(+d.p[top])) + '</span></button><button class="lx" type="button" aria-label="ปิด">✕</button></div>' +
+      '<div class="lt">Lab · B ' + pc(+d.p.B) + ' · P ' + pc(+d.p.P) + ' · T ' + pc(+d.p.T) + '</div>' +
+      '<div class="lt">' + (top === "W" ? "กรอกไพ่ที่ออกใน Lab ลูกบอลจึงจะเปลี่ยน" : evTxt) + '</div>';
     el.title = "Lab · " + (d.src || "") + " · เหลือ " + d.rem + " ใบ" + (d.beads ? " · ล่าสุด " + d.beads : "");
     el.querySelector(".lx").onclick = () => { dismissed = d.at; try { sessionStorage.setItem("labBallX", String(d.at)); } catch {} el.hidden = true; };
     el.hidden = false;

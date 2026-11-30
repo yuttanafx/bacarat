@@ -187,7 +187,7 @@ function vRes(){
     const ll=a=>-Math.log(Math.max(a,1e-9)),m=sc.reduce((s,h)=>s+ll(h.pred[h.res]),0)/sc.length,b=sc.reduce((s,h)=>s+ll(BASE[h.res]),0)/sc.length;
     const br=(f,h)=>['B','P','T'].reduce((s,k)=>s+(f[k]-(h.res===k?1:0))**2,0);
     const mb=sc.reduce((s,h)=>s+br(h.pred,h),0)/sc.length,bb=sc.reduce((s,h)=>s+br(BASE,h),0)/sc.length;
-    const nt=sc.filter(h=>h.res!=='T'),hit=nt.filter(h=>(h.pred.B>=h.pred.P?'B':'P')===h.res).length,bk=nt.filter(h=>h.res==='B').length;
+    const nt=sc.filter(h=>h.res!=='T'),hit=nt.filter(h=>pickSide(h.pred)===h.res).length,bk=nt.filter(h=>h.res==='B').length;
     const last=sc.slice(-8).reverse().map(h=>`<tr><td class="${h.res}">${h.res}</td><td>${pct(h.pred.B)}</td><td>${pct(h.pred.P)}</td><td>${pct(h.pred.T)}</td></tr>`).join('');
     sec=`<h2>แบบจำลองเทียบผลจริง (${sc.length} ตา)</h2><div class="wrap"><table><thead><tr><th>ตัวชี้วัด</th><th>จากไพ่ที่เหลือ</th><th>ค่าคงที่ทฤษฎี</th></tr></thead><tbody><tr><td>Log-loss (ต่ำ = ดี)</td><td>${m.toFixed(4)}</td><td>${b.toFixed(4)}</td></tr><tr><td>Brier score (ต่ำ = ดี)</td><td>${mb.toFixed(4)}</td><td>${bb.toFixed(4)}</td></tr><tr><td>ทายฝั่ง B/P ถูก (ไม่นับเสมอ)</td><td>${nt.length?pct(hit/nt.length):'–'}</td><td>${nt.length?pct(bk/nt.length)+' (ทาย B ตลอด)':'–'}</td></tr></tbody></table></div><p class="note">ความน่าจะเป็นของแต่ละตาคำนวณก่อนแจกใบแรกของตานั้น จากไพ่ที่เหลือ ไม่ได้เห็นผลล่วงหน้า ถ้าตัวเลขสองคอลัมน์ใกล้กันมาก แปลว่าไพ่ที่ออกไปแล้วแทบไม่เปลี่ยนโอกาสของตาถัดไป ควรมีข้อมูลหลายสำรับก่อนสรุปอะไร</p><h2>ตาล่าสุด: คาดการณ์ก่อนแจก</h2><div class="wrap"><table><thead><tr><th>ผลจริง</th><th>P(B)</th><th>P(P)</th><th>P(T)</th></tr></thead><tbody>${last}</tbody></table></div>`}
   const gap=p?['B','P','T'].map(k=>`<td class="${k}">${pct(p[k])}<div class="note">ทฤษฎี ${pct(BASE[k])}</div></td>`).join(''):'';
@@ -236,6 +236,8 @@ let HOOK={mode:'local',url:'',token:''},HOOKR=null,HOOKLOG=[],HID=0;
 try{const h=JSON.parse(localStorage.getItem('bacHook')||'null');if(h)HOOK={...HOOK,...h}}catch(e){}
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const NM={B:'Banker',P:'Player',T:'Tie'};
+// เลือกฝั่งที่เสียเปรียบน้อยกว่าตามค่าจ่ายจริง (Banker 0.95, Player 1) เทียบความน่าจะเป็นตรง ๆ จะได้ Banker เกือบทุกครั้ง
+const EVB=p=>0.95*p.B-p.P,EVP=p=>p.P-p.B,pickSide=p=>EVB(p)>=EVP(p)?'B':'P',evTxt=p=>'EV B '+(EVB(p)*100).toFixed(2)+'% · P '+(EVP(p)*100).toFixed(2)+'%';
 function setHook(k,v){HOOK[k]=v;try{localStorage.setItem('bacHook',JSON.stringify(HOOK))}catch(e){}render()}
 function newKey(){return Date.now().toString(36)+Math.random().toString(36).slice(2,5)}
 const shoeId=s=>'lab'+KEY+'_'+s;
@@ -295,7 +297,7 @@ function hookBox(){
   let acc='';
   if(HOOKLOG.length){const L=HOOKLOG,ll=(f,k)=>-Math.log(Math.max(f[k],1e-9));
     const m=L.reduce((s,x)=>s+ll(x.pred,x.res),0)/L.length,b=L.reduce((s,x)=>s+ll(BASE,x.res),0)/L.length;
-    const nt=L.filter(x=>x.res!=='T'),hit=nt.filter(x=>(x.pred.B>=x.pred.P?'B':'P')===x.res).length;
+    const nt=L.filter(x=>x.res!=='T'),hit=nt.filter(x=>pickSide(x.pred)===x.res).length;
     acc=`<p class="note">เทียบคาดการณ์จากฮุกกับผลจริง ${L.length} ตา: Log-loss ${m.toFixed(4)} (ค่าคงที่ทฤษฎี ${b.toFixed(4)}) · ทายฝั่ง B/P ถูก ${nt.length?pct(hit/nt.length):'–'}</p>`}
   return `<h2>ฮุก: ส่งผลไปคำนวณ แล้วรับคาดการณ์กลับ</h2><p class="note">ทุกครั้งที่บันทึกผลหนึ่งตา ระบบส่งผลและไพ่ที่เหลือไปที่ฮุก แล้วแสดงคำนวณที่ส่งกลับเป็นผลคาดการณ์ตาถัดไป</p><div class="box"><label class="note" for="hkMode">โหมดฮุก</label><select id="hkMode" class="in" onchange="setHook('mode',this.value)"><option value="local" ${ext?'':'selected'}>ฮุกในหน้านี้ (คำนวณในเบราว์เซอร์)</option><option value="ext" ${ext?'selected':''}>ส่งไป URL ภายนอก (POST JSON)</option></select>${ext?`<label class="note" for="hkUrl">URL ฮุก</label><input id="hkUrl" class="in" type="url" placeholder="เว้นว่าง = เว็บเดียวกับหน้านี้ (/api/hook3)" value="${esc(HOOK.url)}" onchange="setHook('url',this.value.trim())"><label class="note" for="hkTok">โทเคน (ไม่บังคับ)</label><input id="hkTok" class="in" type="password" autocomplete="off" value="${esc(HOOK.token)}" onchange="setHook('token',this.value)">`:''}<button class="btn alt" onclick="act('hooktest')">ทดสอบฮุก</button></div>${st}${acc}`;
 }
@@ -349,8 +351,8 @@ function renderPop(){
     const p=hp||POP.p;
     if(!p)ball='<div class="lb W">ไพ่น้อย<br>สับใหม่</div>';
     else{
-      const top=p.B>=p.P?'B':'P';
-      ball=`<div class="lb ${top}" title="${NM[top]}"><i>LAB</i><b>${top}</b><span>${pct(p[top]).replace('.00','')}</span></div><div class="lt">Lab · B ${(p.B*100).toFixed(1)} · P ${(p.P*100).toFixed(1)} · T ${(p.T*100).toFixed(1)}</div>`;
+      const top=pickSide(p);
+      ball=`<div class="lb ${top}" title="${NM[top]}"><i>LAB</i><b>${top}</b><span>${pct(p[top]).replace('.00','')}</span></div><div class="lt">Lab · B ${(p.B*100).toFixed(1)} · P ${(p.P*100).toFixed(1)} · T ${(p.T*100).toFixed(1)}</div><div class="lt">${evTxt(p)}</div>`;
     }
   }
   el.innerHTML=ball.replace(/(<div class="lb[^>]*>.*?<\/div>)/,'<div class="lw">$1<button class="px" onclick="closePop()" aria-label="ปิดป๊อปอัพ">✕</button></div>');
