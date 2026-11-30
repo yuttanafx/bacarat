@@ -138,7 +138,6 @@ dialog#loginDlg h2{margin:0 0 4px}#loginErr{color:var(--red);min-height:1.2em;ma
 .authBar{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:.85rem}
 .authBar button{padding:5px 12px}
 </style>
-<link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#16232a">
 </head>
 <body>
 <header class="topbar" id="topbar">
@@ -204,7 +203,6 @@ dialog#loginDlg h2{margin:0 0 4px}#loginErr{color:var(--red);min-height:1.2em;ma
   <button data-page="main">หน้าหลัก<small>ฐานข้อมูลผลจริง (Data Lab) และคาดการณ์</small></button>
   <button data-page="data">กระดานและฐานข้อมูล<small>ชุดข้อมูล ดึงจากฐานข้อมูล Webhook ทดสอบนอกตัวอย่าง</small></button>
   <button data-page="sim">ตัวจำลองและยอดเงิน<small>ตั้งค่า เดิมพันสด จำลองจบกระดาน จำลองหลายเซสชัน</small></button>
-  <button data-page="risk">ความเสี่ยงและสถิติ<small>ทดสอบความสุ่ม ความเสี่ยงเงินหมด ต้นทุน เพดานขาดทุน</small></button>
   <button data-page="ai">AI วิเคราะห์<small>ส่งสถิติให้ AI ช่วยสรุป</small></button>
 </nav>
 <main>
@@ -255,7 +253,6 @@ dialog#loginDlg h2{margin:0 0 4px}#loginErr{color:var(--red);min-height:1.2em;ma
     <div id="analysis"></div>
   </section>
 
-  <div id="limitBanner" class="panel" role="alert" hidden style="border-color:var(--red)"><b style="color:var(--red)" id="limitMsg"></b> <button class="ghost" id="limitX" style="margin-left:8px">รับทราบ</button></div>
   <section class="panel" id="cfgCard">
     <h2>ตั้งค่ากลยุทธ์และยอดเงิน</h2>
     <div class="cfgSum" aria-live="polite"></div>
@@ -351,6 +348,22 @@ dialog#loginDlg h2{margin:0 0 4px}#loginErr{color:var(--red);min-height:1.2em;ma
     </div>
     <div id="hookStatus" class="note"></div>
     </details>
+    <details class="fold" id="h3Box"><summary>Hook 3 · ส่งผลสดทุกตาเข้า Firebase</summary>
+    <p class="note">ทุกครั้งที่กรอกผลแต่ละตา (หรือกดลบตาล่าสุด) ระบบส่งขึ้นเซิร์ฟเวอร์เพื่อบันทึกลง Firebase (Firestore) แล้วส่งต่อไปวิเคราะห์ตามที่ตั้งไว้ฝั่งเซิร์ฟเวอร์ ส่งแบบไม่รอคำตอบ ไม่ทำให้ปุ่มช้า ถ้าเน็ตหลุดจะเก็บคิวไว้ส่งทีหลังอัตโนมัติ ต้องเข้าสู่ระบบสมาชิกก่อน ไม่ต้องใส่โทเคนลับในหน้านี้ ตอนเปิดใช้จะเริ่มส่งตั้งแต่ตาถัดไป ไม่ส่งย้อนหลัง</p>
+    <label style="font-weight:400"><input type="checkbox" id="h3On"> ส่งสดทุกตาเข้า Firebase</label>
+    <div class="grid" style="margin-top:8px">
+      <div><label for="h3Url">URL ของ Hook 3 (เว้นว่าง = เว็บนี้ /api/hook3)</label><input id="h3Url" type="url" placeholder="https://ชื่อเว็บ.vercel.app/api/hook3"></div>
+      <div><label for="h3Table">ชื่อโต๊ะ (ไม่บังคับ)</label><input id="h3Table" maxlength="40" placeholder="เช่น โต๊ะ 1"></div>
+    </div>
+    <div class="row"><button class="ghost" id="h3Test">ทดสอบการเชื่อมต่อ Firebase</button><button class="ghost" id="h3Flush">ส่งคิวที่ค้างตอนนี้</button></div>
+    <div id="h3Status" class="note" aria-live="polite"></div>
+    </details>
+    <details class="fold" id="gdBox"><summary>gamedata365 · ทดสอบ API</summary>
+    <p class="note">กดปุ่มเพื่อให้เว็บนี้เรียก gamedata365 ผ่านเซิร์ฟเวอร์ของคุณ (<code>/api/gd365</code>) โดยใช้การล็อกอินสมาชิกของคุณ แล้วแสดงข้อมูลที่ได้ด้านล่าง ต้องตั้ง <code>GAMEDATA365_KEY</code> ใน Vercel ไว้แล้ว ข้อมูลที่แสดงไม่มี API key อยู่ ก่อนคัดลอกไปวางที่อื่น ให้ตัดข้อมูลที่ไม่อยากเปิดเผยออก</p>
+    <div class="row"><button class="ghost" id="gdTest">เรียก gamedata365 ตอนนี้</button><button class="ghost" id="gdCopy">คัดลอกผลลัพธ์</button></div>
+    <div id="gdStatus" class="note" aria-live="polite"></div>
+    <textarea id="gdOut" readonly rows="12" style="font-family:ui-monospace,Menlo,monospace;font-size:.8rem" placeholder="ผลลัพธ์จะขึ้นที่นี่"></textarea>
+    </details>
   </section>
 
   <section class="panel" id="oosPanel">
@@ -429,38 +442,7 @@ dialog#loginDlg h2{margin:0 0 4px}#loginErr{color:var(--red);min-height:1.2em;ma
   </section>
 </div>
 
-  <div class="page" id="page-risk" data-title="ความเสี่ยงและสถิติ">
-  <section class="panel">
-    <h2>1) ทดสอบความสุ่มของชุดข้อมูล</h2>
-    <p class="note">ใช้กระดานที่เลือกอยู่ (ไม่นับ Tie) เทียบกับค่าที่ควรเป็นถ้าผลแต่ละตาเป็นอิสระต่อกัน ทดสอบ 3 อย่างพร้อมกัน จึงใช้เกณฑ์เข้มกว่าปกติ (|z| &gt; 2.39) กันเจอความบังเอิญ</p>
-    <div class="row"><button id="rndGo">ทดสอบความสุ่ม</button></div>
-    <div id="rndOut"></div>
-  </section>
-  <section class="panel">
-    <h2>2) ความเสี่ยงเงินหมดและต้นทุน</h2>
-    <p class="note">จำลองเส้นทางเงินด้วยความน่าจะเป็นจริงของบาคาร่า (B 45.86% · P 44.62% · T 9.52%) ตามกลยุทธ์ ยอดเริ่มต้น หน่วย เพดาน และฝั่งในหน้าตั้งค่า</p>
-    <div class="grid">
-      <div><label for="rkHands">จำนวนตาต่อเส้นทาง</label><input id="rkHands" type="number" min="10" max="5000" value="300"></div>
-      <div><label for="rkPaths">จำนวนเส้นทาง</label><input id="rkPaths" type="number" min="100" max="20000" value="3000"></div>
-    </div>
-    <div class="row"><button id="rkGo">จำลองความเสี่ยง</button></div>
-    <div id="rkOut"></div><canvas id="rkChart" style="width:100%;height:220px;display:none"></canvas><p class="note" id="rkLegend"></p>
-  </section>
-  <section class="panel">
-    <h2>3) เพดานขาดทุนและเวลา</h2>
-    <p class="note">เมื่อยอดสดในหน้าหลักขาดทุนถึงเพดาน หรือใช้เวลาครบ จะมีแถบเตือนขึ้นที่หน้าหลัก (ใส่ 0 = ปิด)</p>
-    <div class="grid">
-      <div><label for="lmLoss">เพดานขาดทุน (จำนวนเงิน)</label><input id="lmLoss" type="number" min="0" value="0"></div>
-      <div><label for="lmMins">เวลาสูงสุด (นาที)</label><input id="lmMins" type="number" min="0" value="0"></div>
-    </div>
-  </section>
-  <section class="panel">
-    <h2>4) ให้ AI อธิบายผล</h2>
-    <div class="row"><button id="rkAi" class="ghost">ให้ AI อธิบายผลข้างต้นเป็นภาษาง่าย ๆ</button></div>
-    <div id="rkAiOut" class="note" style="white-space:pre-wrap"></div>
-  </section>
-</div>
-<div class="page" id="page-ai" data-title="AI วิเคราะห์">
+  <div class="page" id="page-ai" data-title="AI วิเคราะห์">
   <!-- ===== AI ===== -->
   <section class="panel">
     <h2>ให้ AI ช่วยวิเคราะห์</h2>
@@ -488,7 +470,7 @@ const FIB = [1,1,2,3,5,8,13,21,34,55,89];
 
 /* ---------- storage (guarded) ---------- */
 const GAME = (() => { try { return localStorage.getItem("bacc_game") === "dt" ? "dt" : "bac"; } catch { return "bac"; } })();
-const SHARED_KEYS = /^bacc_(game|provider|key|model)/; // ค่าที่ใช้ร่วมกันทั้งสองเกม (เกม, ผู้ให้บริการ AI, API key)
+const SHARED_KEYS = /^bacc_(game|provider|key|model|h3cfg)/; // ค่าที่ใช้ร่วมกันทั้งสองเกม (เกม, ผู้ให้บริการ AI, API key)
 const sk = k => GAME === "dt" && k.startsWith("bacc_") && !SHARED_KEYS.test(k) ? "bacc_dt_" + k.slice(5) : k;
 const store = {
   get(k){ try { return localStorage.getItem(sk(k)); } catch { return null; } },
@@ -629,7 +611,64 @@ let data = [];
   const raw = store.get("bacc_data");
   if (raw) data = raw.split("").filter(x => "BPT".includes(x));
 })();
-const saveData = () => store.set("bacc_data", data.join(""));
+const saveData = () => { store.set("bacc_data", data.join("")); try { h3Sync(); } catch {} };
+
+/* ---------- Hook 3: ส่งผลสดทุกตาเข้า Firebase (ส่งแบบไม่รอคำตอบ ไม่ทำให้ปุ่มช้า, ส่งไม่สำเร็จจะเก็บคิวไว้ลองใหม่) ---------- */
+const H3 = { busy: false, timer: null, sent: 0, err: "", note: "" };
+const h3Cfg = () => { try { return JSON.parse(store.get("bacc_h3cfg") || "{}"); } catch { return {}; } };
+const h3Url = c => (c.url || "").trim() || (/^https?:/.test(location.protocol) ? location.origin + "/api/hook3" : "");
+const h3Queue = () => { try { const q = JSON.parse(store.get("bacc_h3q") || "[]"); return Array.isArray(q) ? q : []; } catch { return []; } };
+const h3SaveQ = q => store.set("bacc_h3q", JSON.stringify(q.slice(-300)));
+function h3Shoe(fresh){ let id = store.get("bacc_h3shoe"); if (!id || fresh) { id = "s" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); store.set("bacc_h3shoe", id); } return id; }
+function h3Status(){
+  const el = document.getElementById("h3Status"); if (!el) return;
+  const c = h3Cfg(), q = h3Queue();
+  el.textContent = !c.on ? "ปิดอยู่" : (H3.err || "พร้อม") + " · ส่งแล้ว " + H3.sent + " ตา (รอบนี้) · ค้างในคิว " + q.length + " คำขอ" + (H3.note ? " · " + H3.note : "");
+}
+function h3Sync(){
+  const c = h3Cfg(); if (!c.on) return;
+  const now = data.join(""), last = store.get("bacc_h3last");
+  if (last === null) { store.set("bacc_h3last", now); return; }   // เพิ่งเปิดใช้: ไม่ส่งย้อนหลัง
+  if (now === last) return;
+  const game = GAME === "dt" ? "dragon_tiger" : "baccarat", table = (c.table || "").slice(0, 40), bodies = [];
+  const mk = (shoe, from) => { for (let i = from; i < now.length; i += 200) bodies.push({ event: "hands", game, table, shoe, seq: now, hands: [...now.slice(i, i + 200)].map((r, k) => ({ round: i + k + 1, result: r, ts: Date.now() })) }); };
+  H3.note = "";
+  if (now.startsWith(last)) {                                      // เพิ่มตา
+    if (now.length - last.length > 500) H3.note = "ข้ามการนำเข้าก้อนใหญ่ " + (now.length - last.length) + " ตา (ไม่ใช่ข้อมูลสด)";
+    else mk(h3Shoe(last === ""), last.length);
+  } else if (last.startsWith(now) && last.length - now.length <= 5) { // กดลบตาล่าสุด
+    bodies.push({ event: "undo", game, table, shoe: h3Shoe(false), seq: now, rounds: Array.from({ length: last.length - now.length }, (_, i) => now.length + i + 1) });
+  } else {                                                         // จบกระดาน/ล้าง/แทนที่/เปิดกระดานอื่น: เริ่มกระดานใหม่ ไม่ลบของเดิมใน Firebase
+    const shoe = h3Shoe(true); if (now.length && now.length <= 500) mk(shoe, 0);
+  }
+  store.set("bacc_h3last", now);
+  if (bodies.length) { h3SaveQ(h3Queue().concat(bodies)); h3Flush(); }
+  h3Status();
+}
+async function h3Flush(){
+  const c = h3Cfg(), url = h3Url(c);
+  if (!c.on) return;
+  if (!url) { H3.err = "ไม่มี URL (เปิดผ่านไฟล์ ให้กรอก URL ของเว็บบน Vercel)"; h3Status(); return; }
+  if (H3.busy) return; H3.busy = true; clearTimeout(H3.timer);
+  try {
+    for (;;) {
+      const q = h3Queue(); if (!q.length) { if (!H3.err.startsWith("เซิร์ฟเวอร์ปฏิเสธ")) H3.err = ""; break; }
+      const tok = sessTok(); if (!tok) { H3.err = "ต้องเข้าสู่ระบบสมาชิกก่อน (คิวรอส่งอยู่)"; break; }
+      const txt = JSON.stringify(q[0]); let r;
+      try { r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: txt, keepalive: txt.length < 60000 }); }
+      catch { H3.err = "ติดต่อเซิร์ฟเวอร์ไม่ได้ (เก็บคิวไว้ลองใหม่)"; break; }
+      if (r.ok) { H3.sent += (q[0].hands || []).length; H3.err = ""; }
+      else if (r.status === 401 || r.status === 429 || r.status >= 500) { const j = await r.json().catch(() => ({})); H3.err = (r.status === 401 ? "ต้องเข้าสู่ระบบสมาชิกก่อน" : (j.error || "เซิร์ฟเวอร์ตอบ " + r.status)) + " (จะลองใหม่)"; break; }
+      else { const j = await r.json().catch(() => ({})); H3.err = "เซิร์ฟเวอร์ปฏิเสธ: " + (j.error || r.status); }   // 4xx อื่น: ข้ามคำขอนี้ ไม่ติดคิวไม่สิ้นสุด
+      const q2 = h3Queue(); q2.shift(); h3SaveQ(q2);
+    }
+  } finally {
+    H3.busy = false;
+    if (h3Queue().length && !H3.err.startsWith("ต้องเข้า")) H3.timer = setTimeout(h3Flush, 15000);
+    h3Status();
+  }
+}
+window.addEventListener("online", () => { try { h3Flush(); } catch {} });
 
 function parseResults(text){
   const map = { banker: "B", player: "P", tie: "T", "เจ้ามือ": "B", "ผู้เล่น": "P", "เสมอ": "T", b: "B", p: "P", t: "T" };
@@ -2155,7 +2194,7 @@ renderData();
 
 /* ---- เมนูสามขีด: เลือกหน้า (ใช้ #main #data #sim #ai) ---- */
 (function(){
-  const pages = ["main", "data", "sim", "risk", "ai"], menuBtn = document.getElementById("menuBtn"),
+  const pages = ["main", "data", "sim", "ai"], menuBtn = document.getElementById("menuBtn"),
     drawer = document.getElementById("drawer"), scrim = document.getElementById("scrim");
   function setMenu(open){
     drawer.classList.toggle("on", open); scrim.classList.toggle("on", open);
@@ -2206,6 +2245,49 @@ renderData();
   if ($("liveSide").value === "predict") $("side").value = "predict"; else if ($("side").value === "predict") $("liveSide").value = "predict";
   summary();
   if (typeof renderLive === "function") { renderLive(); renderPredict(); }
+})();
+
+/* ---------- ตั้งค่า Hook 3 ---------- */
+(function h3Init(){
+  const on = $("h3On"), url = $("h3Url"), tb = $("h3Table"); if (!on) return;
+  const c0 = h3Cfg(); on.checked = !!c0.on; url.value = c0.url || ""; tb.value = c0.table || "";
+  const save = () => { const was = !!h3Cfg().on; store.set("bacc_h3cfg", JSON.stringify({ on: on.checked, url: url.value.trim(), table: tb.value.trim() }));
+    if (on.checked && !was) { store.set("bacc_h3last", data.join("")); H3.err = ""; }   // เปิดใช้: เริ่มนับจากตาปัจจุบัน
+    h3Status(); if (on.checked) h3Flush(); };
+  [on, url, tb].forEach(el => el.addEventListener("change", save));
+  $("h3Flush").onclick = () => { H3.err = ""; h3Flush(); };
+  $("h3Test").onclick = async () => {
+    const u = h3Url(h3Cfg() .on ? h3Cfg() : { url: url.value }), st = $("h3Status");
+    if (!u) { st.textContent = "ไม่มี URL (เปิดผ่านไฟล์ ให้กรอก URL ของเว็บบน Vercel)"; return; }
+    const tok = sessTok(); if (!tok) { st.textContent = "ต้องเข้าสู่ระบบสมาชิกก่อน"; return; }
+    st.textContent = "กำลังทดสอบ…"; const t0 = performance.now();
+    try { const r = await fetch(u, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok }, body: JSON.stringify({ event: "test" }) }), j = await r.json().catch(() => ({}));
+      st.textContent = r.ok && j.ok ? "เชื่อม Firebase ได้ โปรเจกต์ " + j.project + " · ผู้ใช้ " + j.user + (j.forward ? " · มีการส่งต่อไปวิเคราะห์" : " · ยังไม่ได้ตั้งส่งต่อ") + " · ใช้เวลา " + ((performance.now() - t0) / 1000).toFixed(1) + " วิ" : "ไม่สำเร็จ: " + (j.error || "HTTP " + r.status);
+    } catch (e) { st.textContent = "ติดต่อเซิร์ฟเวอร์ไม่ได้: " + e.message; }
+  };
+  h3Status(); if (c0.on && h3Queue().length) h3Flush();
+})();
+
+/* ---------- ทดสอบ gamedata365 ผ่านเซิร์ฟเวอร์ ---------- */
+(function gdInit(){
+  const btn = $("gdTest"); if (!btn) return;
+  const st = $("gdStatus"), out = $("gdOut");
+  btn.onclick = async () => {
+    if (!/^https?:/.test(location.protocol)) { st.textContent = "เปิดผ่านไฟล์ในเครื่องไม่ได้ ต้องเปิดจากเว็บบน Vercel"; return; }
+    const tok = sessTok(); if (!tok) { st.textContent = "ต้องเข้าสู่ระบบสมาชิกก่อน"; return; }
+    st.textContent = "กำลังเรียก…"; out.value = ""; const t0 = performance.now();
+    try {
+      const r = await fetch(location.origin + "/api/gd365", { headers: { Authorization: "Bearer " + tok } }), txt = await r.text();
+      let shown = txt; try { shown = JSON.stringify(JSON.parse(txt), null, 2); } catch {}
+      const cut = shown.length > 20000;
+      out.value = cut ? shown.slice(0, 20000) + "\n… (ตัดที่ 20,000 ตัวอักษร)" : shown;
+      st.textContent = (r.ok ? "สำเร็จ" : "ไม่สำเร็จ") + " · HTTP " + r.status + " · " + ((performance.now() - t0) / 1000).toFixed(1) + " วิ · " + shown.length.toLocaleString() + " ตัวอักษร" + (cut ? " (แสดงบางส่วน)" : "");
+    } catch (e) { st.textContent = "ติดต่อเซิร์ฟเวอร์ไม่ได้: " + e.message; }
+  };
+  $("gdCopy").onclick = async () => {
+    if (!out.value) { st.textContent = "ยังไม่มีผลลัพธ์ให้คัดลอก"; return; }
+    try { await navigator.clipboard.writeText(out.value); st.textContent = "คัดลอกแล้ว"; } catch { out.select(); st.textContent = "เลือกข้อความให้แล้ว กด Ctrl+C (หรือกดค้างแล้วเลือกคัดลอกบนมือถือ)"; }
+  };
 })();
 
 /* ---------- สลับเกม บาคาร่า / เสือมังกร (ข้อมูลแยกกัน สลับแล้วโหลดหน้าใหม่) ---------- */
@@ -2293,88 +2375,6 @@ if (GAME === "dt") {
   paint();
   const s = read();
   if (s && s.token) fetch("/api/me", { headers: { Authorization: "Bearer " + s.token } }).then(r => { if (r.status === 401) clear(); }).catch(() => {});
-})();
-
-/* ---- ความเสี่ยงและสถิติ: ทดสอบความสุ่ม / ความเสี่ยงเงินหมด / เพดานขาดทุน / PWA ---- */
-(function(){
-  const PB = 0.4586, PP = 0.4462, P0 = PB / (PB + PP);
-  const erf = x => { const t = 1 / (1 + 0.3275911 * Math.abs(x)), y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x); return x >= 0 ? y : -y; };
-  const pval = z => 1 - erf(Math.abs(z) / Math.SQRT2);
-  const zs = []; const row = (n, obs, exp, z) => { zs.push(z); return `<tr><td>${n}</td><td>${obs}</td><td>${exp}</td><td class="${Math.abs(z) > 2.39 ? "neg" : "pos"}">${Math.abs(z) > 2.39 ? "ผิดปกติ" : "ปกติ"}</td></tr>`; };
-  let lastText = { rnd: "", risk: "" };
-  $("rndGo").onclick = () => {
-    const seqs = selBoards().map(b => b.results.split("").filter(x => x === "B" || x === "P")).filter(a => a.length > 3);
-    if (!seqs.length) { $("rndOut").innerHTML = '<p class="note">ยังไม่มีกระดานที่เลือก ดึงจากฐานข้อมูลหรือจบกระดานก่อน</p>'; return; }
-    let n = 0, nB = 0, pairs = 0, same = 0, cn = 0, cc = 0;
-    for (const a of seqs) {
-      for (let i = 0; i < a.length; i++) {
-        n++; if (a[i] === "B") nB++;
-        if (i > 0) { pairs++; if (a[i] === a[i - 1]) same++; }
-        if (i >= 3 && a[i - 1] === a[i - 2] && a[i - 2] === a[i - 3]) { cn++; if (a[i] === a[i - 1]) cc++; }
-      }
-    }
-    const E = P0 * P0 + (1 - P0) * (1 - P0);
-    const z1 = (nB - n * P0) / Math.sqrt(n * P0 * (1 - P0)), z2 = (same - pairs * E) / Math.sqrt(pairs * E * (1 - E)), z3 = cn ? (cc - cn * E) / Math.sqrt(cn * E * (1 - E)) : 0;
-    $("rndOut").innerHTML = `<p class="note">${n0(seqs.length)} กระดาน ${n0(n)} ตา (ไม่นับ Tie)</p><div class="tblwrap"><table><thead><tr><th>การทดสอบ</th><th>ที่พบ</th><th>ที่คาด</th><th>ผล</th></tr></thead><tbody>` +
-      row("สัดส่วน Banker", pc(nB / n), pc(P0), z1) + row("ออกซ้ำตาก่อน", pc(same / pairs), pc(E), z2) + row("ซ้ำต่อหลังซ้ำ 3 ตา", pc(cn ? cc / cn : 0), pc(E), z3) + `</tbody></table></div><p class="note">ค่า z ของแต่ละแถว: ${zs.map(z => z.toFixed(2)).join(" · ")} (p = ${zs.map(z => pval(z).toFixed(3)).join(" · ")}) "ปกติ" = สอดคล้องกับผลที่เป็นอิสระต่อกัน</p>`;
-    lastText.rnd = `ทดสอบความสุ่ม ${n} ตา: Banker ${pc(nB / n)} (คาด ${pc(P0)}, z=${z1.toFixed(2)}); ซ้ำตาก่อน ${pc(same / pairs)} (คาด ${pc(E)}, z=${z2.toFixed(2)}); ซ้ำหลังซ้ำ 3 ตา ${pc(cn ? cc / cn : 0)} (คาด ${pc(E)}, z=${z3.toFixed(2)}); เกณฑ์ผิดปกติ |z|>2.39`;
-  };
-  $("rkGo").onclick = () => {
-    const c = softCfg(), out = $("rkOut");
-    if (!c) { out.innerHTML = '<p class="note">ตั้งค่ายอดเริ่มต้น หน่วย และเพดานให้ถูกต้องที่หน้าหลักก่อน</p>'; return; }
-    const H = Math.max(10, Math.min(5000, parseInt($("rkHands").value, 10) || 300)), N = Math.max(100, Math.min(20000, parseInt($("rkPaths").value, 10) || 3000));
-    const side = c.side === "player" ? "P" : "B", pay = payOf(side), finals = [], samples = [];
-    let ruin = 0, hit = 0, wag = 0, hands = 0;
-    for (let k = 0; k < N; k++) {
-      const st = makeStrategy(c.strategy, c.unit, c.cap), path = []; let bal = c.balance, state = 0;
-      for (let h = 0; h < H; h++) {
-        if (c.target > c.balance && bal >= c.target) { state = 2; break; }
-        const bet = Math.min(st.bet(), bal); if (bet <= 0) { state = 1; break; }
-        const u = Math.random(), r = u < PB ? "B" : u < PB + PP ? "P" : "T";
-        let o = "T"; if (r !== "T") { if (r === side) { bal += bet * pay; o = "W"; } else { bal -= bet; o = "L"; } }
-        wag += bet; hands++; st.update(o);
-        if (bal <= 0.0001) { bal = 0; state = 1; break; }
-        if (k < 40) path.push(bal);
-      }
-      if (state === 1) ruin++; if (state === 2) hit++;
-      finals.push(bal); if (k < 40) samples.push({ path, state });
-    }
-    finals.sort((a, b) => a - b);
-    const q = p => finals[Math.min(N - 1, Math.floor(p * N))], mean = finals.reduce((a, b) => a + b, 0) / N, avgBet = wag / hands, edge = side === "B" ? 0.0106 : 0.0124;
-    out.innerHTML = `<div class="stats">${[["เงินหมด", pc(ruin / N), "neg"], ["ถึงเป้าหมาย", pc(hit / N), "pos"], ["ยอดสุดท้ายเฉลี่ย", money(mean), mean >= c.balance ? "pos" : "neg"],
-      ["ยอดสุดท้าย 5% ล่าง / กลาง / 5% บน", money(q(0.05)) + " / " + money(q(0.5)) + " / " + money(q(0.95)), ""], ["เดิมพันเฉลี่ยต่อตา", money(avgBet), ""], ["ต้นทุนคาดการณ์ต่อ 100 ตา", "−" + money(avgBet * 100 * edge), "neg"]]
-      .map(([l, v, k]) => `<div class="stat"><b class="${k}">${v}</b><span>${l}</span></div>`).join("")}</div><p class="note">ต้นทุน = เงินที่เดิมพันรวม × ความเสียเปรียบ (${side === "B" ? "Banker 1.06%" : "Player 1.24%"}) ไม่ว่าจะใช้กลยุทธ์ใด ค่านี้เปลี่ยนได้แค่ผ่านขนาดเดิมพัน</p>`;
-    const cv = $("rkChart"); cv.style.display = "block"; const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight; cv.width = w * dpr; cv.height = h * dpr;
-    const g = cv.getContext("2d"); g.scale(dpr, dpr); g.clearRect(0, 0, w, h);
-    const css = getComputedStyle(document.documentElement), col = n => css.getPropertyValue(n).trim();
-    const mx = Math.max(c.balance * 1.5, ...samples.map(s => Math.max(...s.path, 0))) || 1;
-    samples.forEach(s => { g.strokeStyle = s.state === 1 ? col("--red") : s.state === 2 ? col("--green") : col("--muted"); g.globalAlpha = 0.55; g.beginPath(); s.path.forEach((v, i) => { const x = i / Math.max(1, H - 1) * w, y = h - v / mx * h; i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke(); });
-    g.globalAlpha = 1; g.strokeStyle = col("--amber"); g.lineWidth = 2; g.setLineDash([5, 5]); g.beginPath(); g.moveTo(0, h - c.balance / mx * h); g.lineTo(w, h - c.balance / mx * h); g.stroke(); g.setLineDash([]); g.lineWidth = 1;
-    $("rkLegend").textContent = "เส้นประ = ยอดเริ่มต้น · แดง = เงินหมด · เขียว = ถึงเป้า · เทา = ยังเล่นอยู่ (แสดง 40 เส้นทางแรก)";
-    lastText.risk = `จำลอง ${N} เส้นทาง ${H} ตา กลยุทธ์ ${c.strategy} ฝั่ง ${side} ยอดเริ่ม ${c.balance} หน่วย ${c.unit} เพดาน ${c.cap}: เงินหมด ${pc(ruin / N)}, ถึงเป้า ${pc(hit / N)}, ยอดสุดท้ายเฉลี่ย ${mean.toFixed(0)}, ต้นทุนต่อ 100 ตา ${(avgBet * 100 * edge).toFixed(2)}`;
-  };
-  $("rkAi").onclick = async () => {
-    const o = $("rkAiOut"), t = (lastText.rnd + "\n" + lastText.risk).trim();
-    if (!t) { o.textContent = "ทดสอบความสุ่มหรือจำลองความเสี่ยงก่อน"; return; }
-    o.textContent = "กำลังให้ AI อธิบาย…";
-    try { o.textContent = await aiCall("คุณอธิบายผลสถิติบาคาร่าเป็นภาษาไทยง่าย ๆ กระชับ ไม่เกิน 150 คำ ห้ามแนะนำให้เดิมพันหรือบอกว่ามีวิธีชนะ เน้นความเสี่ยงและความได้เปรียบของเจ้ามือ", t, 700); }
-    catch (e) { o.textContent = "เรียก AI ไม่สำเร็จ: " + e.message; }
-  };
-  // เพดานขาดทุน/เวลา
-  const LK = "bacc_limit", started = Date.now(); let dismissed = false;
-  try { const l = JSON.parse(store.get(LK) || "{}"); $("lmLoss").value = l.loss || 0; $("lmMins").value = l.mins || 0; } catch {}
-  const saveL = () => store.set(LK, JSON.stringify({ loss: $("lmLoss").value, mins: $("lmMins").value }));
-  function check(){
-    const loss = parseFloat($("lmLoss").value) || 0, mins = parseFloat($("lmMins").value) || 0, c = softCfg(); let msg = "";
-    if (loss > 0 && c) { const rp = replayLive(c); if (rp && rp.bal <= c.balance - loss) msg = "ขาดทุนถึงเพดานที่ตั้งไว้ (−" + money(loss) + ") ควรหยุดพัก"; }
-    if (!msg && mins > 0 && Date.now() - started >= mins * 60000) msg = "ใช้เวลาครบ " + mins + " นาทีที่ตั้งไว้แล้ว ควรพัก";
-    $("limitMsg").textContent = "⚠ " + msg; $("limitBanner").hidden = !msg || dismissed;
-  }
-  $("lmLoss").onchange = $("lmMins").onchange = () => { saveL(); dismissed = false; check(); };
-  $("limitX").onclick = () => { dismissed = true; $("limitBanner").hidden = true; };
-  const _rl = renderLive; renderLive = function(){ _rl.apply(this, arguments); try { check(); } catch {} };
-  setInterval(check, 30000); check();
-  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
 })();
 </script>
 </body>
