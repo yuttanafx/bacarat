@@ -633,7 +633,51 @@ let data = [];
   const raw = store.get("bacc_data");
   if (raw) data = raw.split("").filter(x => "BPT".includes(x));
 })();
-const saveData = () => { store.set("bacc_data", data.join("")); try { h3Sync(); } catch {} };
+const saveData = () => { store.set("bacc_data", data.join("")); try { h3Sync(); } catch {} try { labSync(); } catch {} };
+
+/* ---------- ต่อผลที่กรอกหน้าแรกเข้า Lab แล้วให้ลูกบอลเด้ง (บาคาร่าเท่านั้น) ---------- */
+function labPred(c){ // ความน่าจะเป็นตาถัดไปจากไพ่ที่เหลือ (นับทุกลำดับ เหมือนใน lab)
+  const r = { B: 0, P: 0, T: 0 }; let T = c.reduce((a, b) => a + b, 0); if (T < 6) return null;
+  const fin = (p, pt, bt) => { if (pt > bt) r.P += p; else if (bt > pt) r.B += p; else r.T += p; };
+  for (let a = 0; a < 10; a++) { if (!c[a]) continue; const pa = c[a] / T; c[a]--; T--;
+  for (let b = 0; b < 10; b++) { if (!c[b]) continue; const pb = pa * c[b] / T; c[b]--; T--;
+  for (let e = 0; e < 10; e++) { if (!c[e]) continue; const pe = pb * c[e] / T; c[e]--; T--;
+  for (let d = 0; d < 10; d++) { if (!c[d]) continue; const p = pe * c[d] / T; c[d]--; T--;
+    const pt = (a + e) % 10, bt = (b + d) % 10;
+    if (pt >= 8 || bt >= 8) fin(p, pt, bt);
+    else if (pt <= 5) {
+      for (let x = 0; x < 10; x++) { if (!c[x]) continue; const px = p * c[x] / T; c[x]--; T--; const p2 = (pt + x) % 10;
+        const dr = bt <= 2 || (bt === 3 && x !== 8) || (bt === 4 && x >= 2 && x <= 7) || (bt === 5 && x >= 4 && x <= 7) || (bt === 6 && x >= 6 && x <= 7);
+        if (dr) { for (let y = 0; y < 10; y++) { if (!c[y]) continue; fin(px * c[y] / T, p2, (bt + y) % 10); } } else fin(px, p2, bt);
+        c[x]++; T++; }
+    } else if (bt <= 5) { for (let y = 0; y < 10; y++) { if (!c[y]) continue; fin(p * c[y] / T, pt, (bt + y) % 10); } }
+    else fin(p, pt, bt);
+    c[d]++; T++; }
+  c[e]++; T++; }
+  c[b]++; T++; }
+  c[a]++; T++; }
+  const t = r.B + r.P + r.T; return { B: r.B / t, P: r.P / t, T: r.T / t };
+}
+function labSync(){
+  if (GAME !== "bac") return;
+  const now = data.join(""), last = localStorage.getItem("bacLabSync");
+  if (last === null) { localStorage.setItem("bacLabSync", now); return; }
+  if (now === last) return;
+  localStorage.setItem("bacLabSync", now);
+  let d = {}; try { d = JSON.parse(localStorage.getItem("bacLab") || "{}") || {}; } catch {}
+  const list = Array.isArray(d.data) ? d.data : [];
+  if (now.startsWith(last) && now.length - last.length <= 5) { for (const r of now.slice(last.length)) list.push({ r, src: "main", s: d.shoe || 0 }); }
+  else if (last.startsWith(now) && last.length - now.length <= 5) { for (let k = last.length - now.length; k > 0 && list.length && list[list.length - 1].src === "main"; k--) list.pop(); }
+  else return;                                                  // วาง/แทนที่/ล้าง: ไม่ส่งเข้า lab
+  d.data = list; localStorage.setItem("bacLab", JSON.stringify(d));
+  let lp = null; try { lp = JSON.parse(localStorage.getItem("bacLabPred") || "null"); } catch {}
+  const cnt = lp && Array.isArray(lp.cnt) && lp.cnt.length === 10 ? lp.cnt : [128, 32, 32, 32, 32, 32, 32, 32, 32, 32];
+  const p = labPred(cnt.slice()); if (!p) return;
+  const last1 = list[list.length - 1];
+  localStorage.setItem("bacLabPred", JSON.stringify({ p, src: "คำนวณใน lab · รับผลจากหน้าแรก", rem: cnt.reduce((a, b) => a + b, 0), cnt, last: last1 ? last1.r : "", n: list.length, beads: list.slice(-6).map(x => x.r).join(""), at: Date.now() }));
+  try { sessionStorage.removeItem("labBallX"); } catch {}
+  if (window.labBallPaint) window.labBallPaint(true);
+}
 
 /* ---------- Hook 3: ส่งผลสดทุกตาเข้า Firebase (ส่งแบบไม่รอคำตอบ ไม่ทำให้ปุ่มช้า, ส่งไม่สำเร็จจะเก็บคิวไว้ลองใหม่) ---------- */
 const FEATURE_HOOK3 = true; // สวิตช์เดียวของ Hook 3: false = ซ่อนและไม่ส่งอะไรเลย (ต้องการใช้ ให้เปลี่ยนเป็น true)
@@ -2492,6 +2536,8 @@ if (GAME === "dt") {
   function paint(){
     let d = null; try { d = JSON.parse(localStorage.getItem(KEY) || "null"); } catch {}
     if (!d || !d.p || !Number.isFinite(+d.p.B) || Date.now() - d.at > 6 * 3600e3 || d.at <= dismissed) { el.hidden = true; return; }
+    const need = parseInt((document.getElementById("minN") || {}).value, 10) || 0;   // ใช้ค่าเดียวกับ "แสดงคาดการณ์เมื่อมีข้อมูลอย่างน้อย"
+    if ((+d.n || 0) < need) { el.hidden = true; return; }
     const top = d.p.B >= d.p.P ? "B" : "P", nm = top === "B" ? "Banker" : "Player";
     el.innerHTML = '<div class="lw"><button class="lb ' + top + '" type="button" aria-label="Lab คาดการณ์ ' + nm + ' ' + pc(+d.p[top]) + '"><i>LAB</i><b>' + top + '</b><span>' + pc(+d.p[top]) + '</span></button><button class="lx" type="button" aria-label="ปิด">✕</button></div>' +
       '<div class="lt">Lab · B ' + pc(+d.p.B) + ' · P ' + pc(+d.p.P) + ' · T ' + pc(+d.p.T) + '</div>';
@@ -2499,6 +2545,22 @@ if (GAME === "dt") {
     el.querySelector(".lx").onclick = () => { dismissed = d.at; try { sessionStorage.setItem("labBallX", String(d.at)); } catch {} el.hidden = true; };
     el.hidden = false;
   }
+  try { // ครั้งแรกที่ใช้ไฟล์นี้: ส่งข้อมูลที่กรอกไว้แล้วในหน้าแรก (ไม่เกิน 500 ตา) เข้า lab หนึ่งครั้ง ถ้า lab ยังไม่เคยรับจากหน้าแรก
+    if (GAME === "bac" && localStorage.getItem("bacLabBackfill") === null) {
+      const cur = data.join(""); localStorage.setItem("bacLabBackfill", "1"); localStorage.setItem("bacLabSync", cur);
+      let d = {}; try { d = JSON.parse(localStorage.getItem("bacLab") || "{}") || {}; } catch {}
+      const list = Array.isArray(d.data) ? d.data : [];
+      if (cur.length && cur.length <= 500 && !list.some(x => x.src === "main")) {
+        for (const r of cur) list.push({ r, src: "main", s: d.shoe || 0 });
+        d.data = list; localStorage.setItem("bacLab", JSON.stringify(d));
+        let lp = null; try { lp = JSON.parse(localStorage.getItem("bacLabPred") || "null"); } catch {}
+        const cnt = lp && Array.isArray(lp.cnt) && lp.cnt.length === 10 ? lp.cnt : [128, 32, 32, 32, 32, 32, 32, 32, 32, 32], pr = labPred(cnt.slice());
+        if (pr) localStorage.setItem("bacLabPred", JSON.stringify({ p: pr, src: "คำนวณใน lab · รับผลจากหน้าแรก", rem: cnt.reduce((a, b) => a + b, 0), cnt, last: cur[cur.length - 1], n: list.length, beads: cur.slice(-6), at: Date.now() }));
+      }
+    }
+  } catch {}
+  { const m = document.getElementById("minN"); if (m) m.addEventListener("change", () => paint()); }
+  window.labBallPaint = reset => { if (reset) dismissed = 0; paint(); };
   window.addEventListener("storage", e => { if (e.key === KEY || e.key === null) paint(); });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) paint(); });
   paint();

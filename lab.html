@@ -333,7 +333,7 @@ function pubLab(){ // แชร์ผลคาดการณ์ล่าสุ�
     const hp=HOOKR&&HOOKR.pred?HOOKR.pred:null,p=hp||(sum(S.n)>=6?pred(S.n):null);
     if(!p){localStorage.removeItem('bacLabPred');return}
     const last=DATA[DATA.length-1],src=hp?(HOOKR.mode==='local'?'ฮุกในหน้านี้':'ฮุกภายนอก'):'คำนวณใน lab';
-    const v=JSON.stringify({p:{B:p.B,P:p.P,T:p.T},src,rem:sum(S.n),last:last?last.r:'',n:DATA.length,beads:DATA.slice(-6).map(d=>d.r).join('')});
+    const v=JSON.stringify({p:{B:p.B,P:p.P,T:p.T},src,rem:sum(S.n),cnt:S.n.slice(),last:last?last.r:'',n:DATA.length,beads:DATA.slice(-6).map(d=>d.r).join('')});
     if(pubLab.v!==v){pubLab.v=v;localStorage.setItem('bacLabPred',JSON.stringify({...JSON.parse(v),at:Date.now()}))}
   }catch(e){}
 }
@@ -361,6 +361,10 @@ function render(){
   document.getElementById('view').innerHTML={sim:vSim,trk:vTrk,ana:vAna,res:vRes}[tab]();
   renderPop();
 }
+window.addEventListener('storage',e=>{ // ผลที่กรอกจากหน้าแรกเข้ามา -> โหลดใหม่ แล้วให้ลูกบอลเด้ง
+  if(e.key!=='bacLab')return;
+  try{const d=JSON.parse(e.newValue||'null');if(d&&Array.isArray(d.data)){DATA=d.data;SHOE=d.shoe||0;if(d.key)KEY=d.key;POP.open=true;POP.rec=true;render()}}catch(x){}
+});
 render();
 </script>
 </body>
