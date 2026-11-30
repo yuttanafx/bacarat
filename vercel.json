@@ -1,6 +1,8 @@
 {
   "rewrites": [
     { "source": "/hook", "destination": "/api/hook" },
+    { "source": "/hook3", "destination": "/api/hook3" },
+    { "source": "/lab", "destination": "/lab.html" },
     { "source": "/admin", "destination": "/admin.html" }
   ]
 }
