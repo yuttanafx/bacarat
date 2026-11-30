@@ -45,6 +45,13 @@ th:first-child,td:first-child{text-align:left}
 .bd{display:inline-flex;width:26px;height:26px;border:2px solid currentColor;border-radius:50%;font-size:.78rem;font-weight:600;align-items:center;justify-content:center;margin:2px}
 .btn.alt.B{color:var(--B)}.btn.alt.P{color:var(--P)}.btn.alt.T{color:var(--T)}
 .in{width:100%;padding:8px;border:1px solid var(--bd);border-radius:8px;background:var(--sf);color:var(--tx);font:inherit;margin:4px 0 8px}
+.pop{position:fixed;right:max(12px,env(safe-area-inset-right,0px));top:max(10px,env(safe-area-inset-top,0px));z-index:50;display:flex;flex-direction:column;align-items:center;gap:3px}
+.pop[hidden]{display:none}
+.pop .lw{position:relative;width:74px;height:74px}.pop .lb{box-sizing:border-box;flex:none;width:74px;height:74px;border-radius:50%;border:3px solid rgba(255,255,255,.85);box-shadow:0 4px 16px rgba(0,0,0,.35);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;line-height:1.05;font-family:inherit}
+.pop .lb i{font-style:normal;font-size:.6rem;letter-spacing:.06em;opacity:.9;font-weight:600}.pop .lb b{font-size:1.35rem}.pop .lb span{font-size:.8rem;font-weight:600}
+.pop .lb.B{background:#d6455a}.pop .lb.P{background:#2563eb}.pop .lb.W{background:#7a847e;font-size:.8rem;text-align:center}
+.pop .lt{background:var(--sf);color:var(--mu);border:1px solid var(--bd);border-radius:10px;padding:0 7px;font-size:.68rem;line-height:1.5;white-space:nowrap}
+.pop .px{position:absolute;top:-4px;right:-4px;width:22px;height:22px;border-radius:50%;border:1px solid var(--bd);background:var(--sf);color:var(--mu);font:inherit;font-size:.8rem;line-height:1;padding:0;cursor:pointer}
 pre{overflow-x:auto;font-size:.8rem;background:var(--sf);border:1px solid var(--bd);border-radius:8px;padding:8px}
 </style>
 </head>
@@ -55,6 +62,7 @@ pre{overflow-x:auto;font-size:.8rem;background:var(--sf);border:1px solid var(--
 <nav role="tablist" id="tabs"></nav>
 <section id="view"></section>
 </main>
+<div id="pop" class="pop" role="status" aria-live="polite" hidden></div>
 <script>
 const NAMES=['10/J/Q/K','A','2','3','4','5','6','7','8','9'];
 const LAB=v=>v===0?'10':v===1?'A':String(v);
@@ -131,6 +139,8 @@ function act(a,x){
   else if(a==='hooktest')sendHook(null,null,true);
   else if(a==='undo'&&HIST.length){const old=S.hands[S.hands.length-1],prev=S.hands.length;S=JSON.parse(HIST.pop());if(S.hands.length<prev&&old&&old.lab){for(let i=DATA.length-1;i>=0;i--)if(DATA[i].src==='card'){const last=i===DATA.length-1,x=DATA.splice(i,1)[0];if(last)hookUndo(x);break}saveLab()}}
   else if(a==='reset'){S=fresh();HIST=[];SIMR=null;SHOE++;saveLab()}
+  if((a==='card'||a==='lab'||a==='labundo'||a==='undo')&&!S.cur.length){POP.open=true;POP.rec=true}
+  else if(a==='reset'||a==='labclear'){POP.open=false;POP.rec=false;pubLab.v='';try{localStorage.removeItem('bacLabPred')}catch(e){}}
   if(AUTO&&tab==='sim'&&a!=='reset')runSim(500);else render();
 }
 function setTab(t){tab=t;render()}
@@ -270,7 +280,7 @@ function sendHook(en,cards,isTest){
     const p=parsePred(j);HOOKR={status:p?'ok':'noPred',payload,resp:j||t.slice(0,300),pred:p,ms:ms(),mode:'ext'};
   }))
   .catch(e=>{if(id===HID)HOOKR={status:'err',payload,err:String(e.message||e),pred:null,mode:'ext'}})
-  .finally(()=>{clearTimeout(to);const a=document.activeElement;if(id===HID&&tab==='sim'&&!(a&&a.tagName==='INPUT'))render()});
+  .finally(()=>{clearTimeout(to);const a=document.activeElement;if(id===HID){if(tab==='sim'&&!(a&&a.tagName==='INPUT'))render();else renderPop()}});
 }
 function hookBox(){
   const ext=HOOK.mode==='ext',r=HOOKR;let st;
@@ -304,16 +314,51 @@ function entryBox(){
   return `<h2>กดไพ่ที่แจกจริง</h2><div class="box"><div class="note">ใบถัดไป: <b>${nm}</b>${S.cur.length?' · ไพ่ในตานี้แล้ว:':''}</div><div style="margin-top:6px">${slots}</div></div><div class="keys">${keys}</div><p class="note">* 10/J/Q/K รวมเป็น 0 แต้ม ใส่ตามลำดับแจก P1 → B1 → P2 → B2 แล้วใบที่สามถ้ามี เมื่อจบตา ระบบคำนวณคาดการณ์และจำลองไพ่ที่เหลือให้ทันที</p>`;
 }
 function liveSec(){
-  const t=`<label class="note"><input type="checkbox" ${AUTO?'checked':''} onchange="AUTO=this.checked;if(AUTO)runSim(500);else render()"> จำลองอัตโนมัติทุกครั้งที่จบตา (500 สำรับ)</label>`;
+  const t=`<label class="note" style="display:block"><input type="checkbox" ${POP.on?'checked':''} onchange="setPop(this.checked)"> แสดงป๊อปอัพผลคาดการณ์เล็ก ๆ เมื่อบันทึกผลแต่ละตา</label>`+`<label class="note"><input type="checkbox" ${AUTO?'checked':''} onchange="AUTO=this.checked;if(AUTO)runSim(500);else render()"> จำลองอัตโนมัติทุกครั้งที่จบตา (500 สำรับ)</label>`;
   if(S.cur.length)return `<h2>ผลคาดการณ์</h2><p class="note">กำลังบันทึกตา รอใส่ไพ่ครบทุกใบจึงจะคำนวณใหม่</p>${t}`;
   if(sum(S.n)<6)return `<p class="note">ไพ่เหลือน้อยเกินไป กด “สับใหม่” เพื่อเริ่มใหม่</p>`;
   const p=pred(S.n);
   const c=['B','P','T'].map(k=>`<div class="${k}"><div class="big">${pct(p[k])}</div><span class="note">${{B:'Banker',P:'Player',T:'Tie'}[k]} · ทฤษฎี ${pct(BASE[k])}</span></div>`).join('');
   return `<h2>ผลคาดการณ์ตาถัดไป (จากไพ่ที่เหลือ)</h2><div class="cols box">${c}</div>${t}${simSec()}`;
 }
+/* ----- ป๊อปอัพผลคาดการณ์ตาถัดไป (ลอยมุมจอ ดูได้ทุกแท็บ) ----- */
+let POP={on:true,open:false,key:'',p:null};
+try{if(localStorage.getItem('bacPop')==='0')POP.on=false}catch(e){}
+function setPop(on){POP.on=on;POP.open=on&&POP.open;try{localStorage.setItem('bacPop',on?'1':'0')}catch(e){}render()}
+function closePop(){POP.open=false;renderPop()}
+function pubLab(){ // แชร์ผลคาดการณ์ล่าสุดให้หน้าหลัก (เว็บเดียวกัน) แสดงเป็นแถบเล็ก
+  try{
+    if(!POP.rec||S.cur.length)return;
+    const hp=HOOKR&&HOOKR.pred?HOOKR.pred:null,p=hp||(sum(S.n)>=6?pred(S.n):null);
+    if(!p){localStorage.removeItem('bacLabPred');return}
+    const last=DATA[DATA.length-1],src=hp?(HOOKR.mode==='local'?'ฮุกในหน้านี้':'ฮุกภายนอก'):'คำนวณใน lab';
+    const v=JSON.stringify({p:{B:p.B,P:p.P,T:p.T},src,rem:sum(S.n),last:last?last.r:'',n:DATA.length,beads:DATA.slice(-6).map(d=>d.r).join('')});
+    if(pubLab.v!==v){pubLab.v=v;localStorage.setItem('bacLabPred',JSON.stringify({...JSON.parse(v),at:Date.now()}))}
+  }catch(e){}
+}
+function renderPop(){
+  const el=document.getElementById('pop');if(!el)return;
+  pubLab();
+  if(!POP.on||!POP.open){el.hidden=true;return}
+  let ball;
+  if(S.cur.length)ball=`<div class="lb W">กำลังกรอก<br>${S.cur.length} ใบ</div>`;
+  else{
+    const hp=HOOKR&&HOOKR.pred?HOOKR.pred:null,key=S.n.join(',');
+    if(!hp&&POP.key!==key){POP.key=key;POP.p=sum(S.n)>=6?pred(S.n):null}
+    const p=hp||POP.p;
+    if(!p)ball='<div class="lb W">ไพ่น้อย<br>สับใหม่</div>';
+    else{
+      const top=p.B>=p.P?'B':'P';
+      ball=`<div class="lb ${top}" title="${NM[top]}"><i>LAB</i><b>${top}</b><span>${pct(p[top]).replace('.00','')}</span></div><div class="lt">Lab · B ${(p.B*100).toFixed(1)} · P ${(p.P*100).toFixed(1)} · T ${(p.T*100).toFixed(1)}</div>`;
+    }
+  }
+  el.innerHTML=ball.replace(/(<div class="lb[^>]*>.*?<\/div>)/,'<div class="lw">$1<button class="px" onclick="closePop()" aria-label="ปิดป๊อปอัพ">✕</button></div>');
+  el.hidden=false;
+}
 function render(){
   document.getElementById('tabs').innerHTML=TABS.map(([k,l])=>`<button role="tab" aria-selected="${k===tab}" onclick="setTab('${k}')">${l}</button>`).join('');
   document.getElementById('view').innerHTML={sim:vSim,trk:vTrk,ana:vAna,res:vRes}[tab]();
+  renderPop();
 }
 render();
 </script>

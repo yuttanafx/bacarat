@@ -102,6 +102,13 @@ th{color:var(--muted);font-weight:600}
 .topbar b{font-size:1rem}
 .topbar span{color:var(--muted);font-size:.9rem}
 .page{display:none}.page.on{display:block}
+#labBall{position:fixed;right:max(12px,env(safe-area-inset-right,0px));bottom:max(14px,env(safe-area-inset-bottom,0px));z-index:30;display:flex;flex-direction:column;align-items:center;gap:3px;touch-action:manipulation}
+#labBall[hidden]{display:none}
+#labBall .lw{position:relative;width:74px;height:74px}#labBall .lb{box-sizing:border-box;flex:none;width:74px;height:74px;min-height:0;max-width:none;margin:0;border-radius:50%;border:3px solid rgba(255,255,255,.85);box-shadow:0 4px 16px rgba(0,0,0,.35);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font:inherit;line-height:1.05;cursor:pointer;padding:0}
+#labBall .lb b{font-size:1.35rem}#labBall .lb span{font-size:.8rem;font-weight:600}#labBall .lb i{font-style:normal;font-size:.6rem;letter-spacing:.06em;opacity:.9;font-weight:600}
+#labBall .lb.B{background:#d6455a}#labBall .lb.P{background:#2563eb}
+#labBall .lt{background:var(--panel);color:var(--muted);border:1px solid var(--line);border-radius:10px;padding:0 7px;font-size:.68rem;line-height:1.5;white-space:nowrap}
+#labBall .lx{position:absolute;top:-4px;right:-4px;min-height:0;width:22px;height:22px;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--muted);font:inherit;font-size:.8rem;line-height:1;padding:0;cursor:pointer}
 #scrim{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:opacity .2s}
 #scrim.on{opacity:1;pointer-events:auto}
 #drawer{position:fixed;top:0;bottom:0;left:0;z-index:50;width:min(300px,85vw);background:var(--panel);border-right:1px solid var(--line);padding:16px;transform:translateX(-102%);transition:transform .2s;overflow-y:auto;visibility:hidden}
@@ -2470,6 +2477,28 @@ if (GAME === "dt") {
   paint();
   const s = read();
   if (s && s.token) fetch("/api/me", { headers: { Authorization: "Bearer " + s.token } }).then(r => { if (r.status === 401) clear(); }).catch(() => {});
+})();
+</script>
+<div id="labBall" role="status" aria-live="polite" hidden></div>
+<script>
+/* ลูกบอลผลคาดการณ์จากหน้า /lab: แดง = Banker, น้ำเงิน = Player (อ่านจาก localStorage เว็บเดียวกัน) */
+(function(){
+  const KEY = "bacLabPred", el = document.getElementById("labBall");
+  let dismissed = +(sessionStorage.getItem("labBallX") || 0);
+  const pc = v => (v * 100).toFixed(1) + "%";
+  function paint(){
+    let d = null; try { d = JSON.parse(localStorage.getItem(KEY) || "null"); } catch {}
+    if (!d || !d.p || !Number.isFinite(+d.p.B) || Date.now() - d.at > 6 * 3600e3 || d.at <= dismissed) { el.hidden = true; return; }
+    const top = d.p.B >= d.p.P ? "B" : "P", nm = top === "B" ? "Banker" : "Player";
+    el.innerHTML = '<div class="lw"><button class="lb ' + top + '" type="button" aria-label="Lab คาดการณ์ ' + nm + ' ' + pc(+d.p[top]) + '"><i>LAB</i><b>' + top + '</b><span>' + pc(+d.p[top]) + '</span></button><button class="lx" type="button" aria-label="ปิด">✕</button></div>' +
+      '<div class="lt">Lab · B ' + pc(+d.p.B) + ' · P ' + pc(+d.p.P) + ' · T ' + pc(+d.p.T) + '</div>';
+    el.title = "Lab · " + (d.src || "") + " · เหลือ " + d.rem + " ใบ" + (d.beads ? " · ล่าสุด " + d.beads : "");
+    el.querySelector(".lx").onclick = () => { dismissed = d.at; try { sessionStorage.setItem("labBallX", String(d.at)); } catch {} el.hidden = true; };
+    el.hidden = false;
+  }
+  window.addEventListener("storage", e => { if (e.key === KEY || e.key === null) paint(); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) paint(); });
+  paint();
 })();
 </script>
 </body>
