@@ -236,12 +236,6 @@ dialog#loginDlg h2{margin:0 0 4px}#loginErr{color:var(--red);min-height:1.2em;ma
   <section class="panel" id="lab">
     <h2>ฐานข้อมูลผลจริง (Data Lab)</h2>
     <p class="note">บันทึกผลแต่ละตา B = Banker, P = Player, T = Tie ข้อมูลเก็บในเบราว์เซอร์เครื่องนี้เท่านั้น</p>
-    <div class="row" role="group" aria-label="เพิ่มผลทีละตา">
-      <button class="tB" id="addB">+ Banker</button>
-      <button class="tP" id="addP">+ Player</button>
-      <button class="tT" id="addT">+ Tie</button>
-      <button class="ghost" id="undo">ลบตาล่าสุด</button>
-    </div>
     <label for="dataIn">วางข้อมูลหลายตาพร้อมกัน (เช่น BBPTPB… หรือ เจ้ามือ ผู้เล่น เสมอ)</label>
     <textarea id="dataIn" placeholder="BBPPBTBPBB…"></textarea>
     <div class="row">
@@ -255,6 +249,12 @@ dialog#loginDlg h2{margin:0 0 4px}#loginErr{color:var(--red);min-height:1.2em;ma
     <div id="dataInfo" class="note"></div>
     <div class="bead" id="seqView" aria-label="ผลล่าสุดเรียงเป็นลูก"></div>
     <p class="legend note"><span><i class="ball B"></i>Banker</span><span><i class="ball P"></i>Player</span><span><i class="ball T"></i>Tie</span><span>วงประ = คาดการณ์ตาถัดไป</span></p>
+    <div class="row" style="margin-top:10px" role="group" aria-label="เพิ่มผลทีละตา">
+      <button class="tB" id="addB">+ Banker</button>
+      <button class="tP" id="addP">+ Player</button>
+      <button class="tT" id="addT">+ Tie</button>
+      <button class="ghost" id="undo">ลบตาล่าสุด</button>
+    </div>
     <div style="max-width:260px;margin-top:10px">
       <label for="minN">แสดงคาดการณ์เมื่อมีข้อมูลอย่างน้อย</label>
       <select id="minN">
