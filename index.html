@@ -178,6 +178,12 @@ dialog#loginDlg h2{margin:0 0 4px}#loginErr{color:var(--red);min-height:1.2em;ma
           <option value="counter">สวนผลล่าสุด</option>
                   <option value="predict">ตามคาดการณ์ของระบบ (จากการวิเคราะห์ข้อมูล)</option>
         </select></div>
+      <div><label for="predSrc">ใช้ผลคาดการณ์จาก</label>
+        <select id="predSrc">
+        <option value="local" selected>ระบบเดิม</option>
+        <option value="hook2">ผลจากฮุกสอง</option>
+      </select>
+        <p class="note" style="margin:4px 0 0">เปลี่ยนแล้วมีผลทันที (สลับได้ที่แผงคาดการณ์ด้วย)</p></div>
       <div><label for="stopN">หยุดคาดการณ์ (ลูกบอล Lab) เมื่อผิดติดกัน</label>
         <select id="stopN">
           <option value="0">ไม่หยุด</option>
@@ -261,13 +267,6 @@ dialog#loginDlg h2{margin:0 0 4px}#loginErr{color:var(--red);min-height:1.2em;ma
         <option value="10">10 ตา</option>
         <option value="20">20 ตา</option>
         <option value="30" selected>30 ตา</option>
-      </select>
-    </div>
-    <div style="max-width:260px;margin-top:10px">
-      <label for="predSrc">ใช้ผลคาดการณ์จาก</label>
-      <select id="predSrc">
-        <option value="local" selected>ระบบเดิม</option>
-        <option value="hook2">ผลจากฮุกสอง</option>
       </select>
     </div>
     <div id="predict"></div>
@@ -651,6 +650,12 @@ const saveData = () => { store.set("bacc_data", data.join("")); try { h3Sync(); 
 // เพราะ Banker มีความน่าจะเป็นสูงกว่า Player อยู่แล้วเกือบทุกสภาพไพ่ (เทียบตรง ๆ จะได้ Banker เกือบ 100%)
 const labEV = p => ({ B: 0.95 * p.B - p.P, P: p.P - p.B });
 const labPick = p => { const e = labEV(p); return e.B >= e.P ? "B" : "P"; };
+// สัญญาณหยุด: ตามสีลูกบอล (ระบบเดิม) แล้วผิดติดกันครบ N ไม้ → หยุดไปจนจบกระดานนี้ (ตาก่อนถึงเกณฑ์ไม่นับ, Tie ข้าม). N มาจาก "ตั้งค่า"
+function labStop(){
+  const N = parseInt((document.getElementById("stopN") || {}).value, 10) || 0; let run = 0, stopped = false;
+  if (N > 0) { try { const pk = predPicks(); for (let i = 0; i < data.length; i++) { if (data[i] === "T") continue; const k = pk[i]; if (!k) { run = 0; continue; } if (k === data[i]) run = 0; else if (++run >= N) stopped = true; } } catch {} }
+  return { N, run, stopped };
+}
 const LAB_FRESH = "128,32,32,32,32,32,32,32,32,32";
 function labPred(c){ // ความน่าจะเป็นตาถัดไปจากไพ่ที่เหลือ (นับทุกลำดับ เหมือนใน lab)
   const r = { B: 0, P: 0, T: 0 }; let T = c.reduce((a, b) => a + b, 0); if (T < 6) return null;
@@ -1192,6 +1197,7 @@ function renderPredict(){
   const src = predSrc() === "hook2" && h2ok ? "hook2" : "local";
   const pBuse = src === "hook2" ? h2Pred.pB : r.pB;
   const pick = pBuse >= 0.5 ? "B" : "P", pp = pick === "B" ? pBuse : 1 - pBuse;
+  const stp = labStop(), stopped = stp.stopped;   // ผิดติดกันครบที่ตั้งไว้ → ลูกบอลเป็นสีเทาเหมือนป๊อปอัพ LAB
   const near = Math.abs(pBuse - 0.5) < 0.03;
   const bp = v => `<strong>B ${pc(v)}</strong> · <strong>P ${pc(1 - v)}</strong>`; // ไม่ใช้ <b> เพราะ .heroTxt b ถูกจัดเป็นบล็อกใหญ่
   const h2Line = h2ok
@@ -1199,16 +1205,16 @@ function renderPredict(){
     : (h2Pred && h2Pred.n === n ? esc(h2Pred.err) : 'กำลังรอฮุกสอง… <span class="h2wait">' + h2Elapsed() + ' วิ</span>');
   const ringsHtml = () => {
     const mk = pB => pB == null ? null : { pk: pB >= 0.5 ? "B" : "P", q: pB >= 0.5 ? pB : 1 - pB };
-    const L = mk(r.pB), H = h2ok ? mk(h2Pred.pB) : null;
+    const L = stopped ? null : mk(r.pB), H = h2ok && !stopped ? mk(h2Pred.pB) : null;
     const RO = 74, RI = 62, CO = 2 * Math.PI * RO, CI = 2 * Math.PI * RI;
     const track = R => `<circle cx="80" cy="80" r="${R}" fill="none" stroke="var(--line)" stroke-width="7"${R === RO && !H ? ' stroke-dasharray="4 6"' : ""}/>`;
     const arc = (R, C, d, sel) => d ? `<circle class="arc ${d.pk}${sel ? " sel" : ""}" cx="80" cy="80" r="${R}" fill="none" stroke-width="7" stroke-linecap="round" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C * (1 - d.q)).toFixed(1)}" style="--c:${C.toFixed(1)};opacity:${sel ? 1 : .45}"/>` : "";
     const tag = on => on ? " · ใช้อยู่" : "";
     const hTxt = H ? `${H.pk} ${pc(H.q)}` : (h2Pred && h2Pred.n === n && h2Pred.err ? esc(h2Pred.err) : 'กำลังรอ… <span class="h2wait">' + h2Elapsed() + ' วิ</span>');
     const sw = predSrc();
-    return `<div class="ringBox"><div class="hero two${play}${src ? " sel" : ""}"><svg viewBox="0 0 160 160" aria-hidden="true">${track(RO)}${track(RI)}${arc(RO, CO, H, src === "hook2")}${arc(RI, CI, L, src === "local")}</svg><span class="ball big ${pick}" aria-hidden="true">${waitH2 ? "?" : pick}</span></div>
+    return `<div class="ringBox"><div class="hero two${stopped ? " off" : ""}${play}${src ? " sel" : ""}"><svg viewBox="0 0 160 160" aria-hidden="true">${track(RO)}${track(RI)}${arc(RO, CO, H, src === "hook2")}${arc(RI, CI, L, src === "local")}</svg><span class="ball big ${stopped ? "" : pick}" aria-hidden="true">${stopped ? "—" : waitH2 ? "?" : pick}</span></div>
       <div class="gameSw srcSw" role="group" aria-label="เลือกแหล่งคาดการณ์"><button type="button" data-src="local" aria-pressed="${sw === "local"}">ระบบเดิม</button><button type="button" data-src="hook2" aria-pressed="${sw === "hook2"}">ฮุกสอง</button></div>
-      <div class="ringCap">วงนอก ฮุกสอง ${hTxt}${tag(src === "hook2")}<br>วงใน ระบบเดิม ${L.pk} ${pc(L.q)}${tag(src === "local")}</div></div>`;
+      <div class="ringCap">${stopped ? "หยุดคาดการณ์ · ผิดติดกัน " + stp.N + " ไม้ (ในกระดานนี้)" : `วงนอก ฮุกสอง ${hTxt}${tag(src === "hook2")}<br>วงใน ระบบเดิม ${L.pk} ${pc(L.q)}${tag(src === "local")}`}</div></div>`;
   };
   const srcLines = `<div class="srcL${src === "local" ? " on" : ""}">ระบบเดิม: ${bp(r.pB)} (ไม่นับ Tie)</div>
         <div class="srcL${src === "hook2" ? " on" : ""}">ฮุกสอง: ${h2Line}</div>
@@ -1241,11 +1247,11 @@ function renderPredict(){
       : `<div class="verdict"><b>AI เลือก ${aiPred.pick === "B" ? "Banker (B)" : "Player (P)"}</b> ความมั่นใจ ${pc(aiPred.prob)}<br>${esc(aiPred.reason)}</div>`;
   }
   lastPredict = { s, r, btText };
-  ghostPick = waitH2 ? null : pick; renderBead();
+  ghostPick = waitH2 || stopped ? null : pick; renderBead();
   const play = !waitH2 && n !== lastRevealN ? " play" : ""; if (!waitH2) lastRevealN = n;
   const off = (427.3 * (1 - pp)).toFixed(1);
   const cfg = softCfg(), lv = cfg ? replayLive(cfg) : null;
-  const betLine = waitH2 ? `<div class="betline"><span>รอผลฮุกสอง แล้วจะบอกฝั่งที่ควรแทง…</span></div>` : lv && !lv.waiting
+  const betLine = stopped ? `<div class="betline"><span>หยุดตามสัญญาณ: ไม่แนะนำเดิมพันตาถัดไป</span></div>` : waitH2 ? `<div class="betline"><span>รอผลฮุกสอง แล้วจะบอกฝั่งที่ควรแทง…</span></div>` : lv && !lv.waiting
     ? (lv.dead ? `<div class="betline"><span>เงินหมดแล้ว ไม่มีเดิมพันต่อ</span></div>`
       : `<div class="betline"><span class="coin bump">${money(lv.nextBet)}</span><span>เดิมพันตาถัดไปบน <b>${lv.nextSide === "B" ? "Banker" : "Player"}</b> ตามกลยุทธ์ที่ตั้งไว้</span></div>`)
     : "";
@@ -1256,8 +1262,8 @@ function renderPredict(){
     <div class="heroWrap">
       ${ringsHtml()}
       <div class="heroTxt">
-        <b>${waitH2 ? "กำลังรอผลฮุกสอง…" : pick === "B" ? "Banker (B)" : "Player (P)"}</b>
-        <span>${waitH2 ? 'ผลจะขึ้นทันทีที่คำนวณเสร็จ <span class="h2wait">' + h2Elapsed() + ' วิ</span><br>' : ""}${near ? "ใกล้เคียงกัน แทบแยกไม่ออก" : src === "hook2" ? "ฝั่งที่ฮุกสองเลือก" : "ฝั่งที่วิธีรวมเลือก"} · ${pc(pp)} (ไม่นับ Tie)<br>วงแหวนเต็มครึ่งวง = 50% = เท่ากับเดา<br>โอกาสออก Tie ~9.5% ทุกตา ไม่เกี่ยวกับประวัติ</span>
+        <b>${stopped ? "หยุดคาดการณ์" : waitH2 ? "กำลังรอผลฮุกสอง…" : pick === "B" ? "Banker (B)" : "Player (P)"}</b>
+        <span>${stopped ? "ตามสีผิดติดกันครบ " + stp.N + " ไม้ จึงหยุดคาดการณ์ไปจนจบกระดานนี้ (จบกระดาน/ล้างข้อมูลเพื่อเริ่มใหม่)<br>" : ""}${waitH2 ? 'ผลจะขึ้นทันทีที่คำนวณเสร็จ <span class="h2wait">' + h2Elapsed() + ' วิ</span><br>' : ""}${near ? "ใกล้เคียงกัน แทบแยกไม่ออก" : src === "hook2" ? "ฝั่งที่ฮุกสองเลือก" : "ฝั่งที่วิธีรวมเลือก"} · ${pc(pp)} (ไม่นับ Tie)<br>วงแหวนเต็มครึ่งวง = 50% = เท่ากับเดา<br>โอกาสออก Tie ~9.5% ทุกตา ไม่เกี่ยวกับประวัติ</span>
         ${srcLines}
         ${betLine}
       </div>
@@ -2566,12 +2572,9 @@ if (GAME === "dt") {
       l1 = 'Lab · สถิติจากผลที่กรอก · B ' + pc(pB) + ' · P ' + pc(1 - pB);
       l2 = "กรอกไพ่ที่ออกใน Lab เพื่อใช้ค่าไพ่ที่เหลือ";
       // สัญญาณหยุด: ตามสีลูกบอลแล้วผิดติดกันครบ N ไม้ → เทาไปจนจบกระดานนี้ (ตาก่อนถึงเกณฑ์ไม่นับ, Tie ข้าม)
-      const N = parseInt((document.getElementById("stopN") || {}).value, 10) || 0; let run = 0, stopped = false;
-      if (N > 0) {
-        try { const pk = predPicks(); for (let i = 0; i < data.length; i++) { if (data[i] === "T") continue; const k = pk[i]; if (!k) { run = 0; continue; } if (k === data[i]) run = 0; else if (++run >= N) stopped = true; } } catch {}
-        if (stopped) { top = "W"; pctTop = "หยุด"; l1 = "Lab · ผิดติดกัน " + N + " ไม้ · หยุดคาดการณ์ในกระดานนี้"; l2 = "จบกระดาน/ล้างข้อมูลเพื่อเริ่มใหม่"; }
-        else if (run > 0) l2 = "ผิดติดกัน " + run + "/" + N + " ไม้ · " + l2;
-      }
+      const { N, run, stopped } = labStop();
+      if (stopped) { top = "W"; pctTop = "หยุด"; l1 = "Lab · ผิดติดกัน " + N + " ไม้ · หยุดคาดการณ์ในกระดานนี้"; l2 = "จบกระดาน/ล้างข้อมูลเพื่อเริ่มใหม่"; }
+      else if (N > 0 && run > 0) l2 = "ผิดติดกัน " + run + "/" + N + " ไม้ · " + l2;
       try { localStorage.setItem("bacLabStat", JSON.stringify({ pB, n: data.length, at: Date.now(), stop: stopped, N, run })); } catch {}
     } else {
       const ev = labEV(d.p); top = labPick(d.p); pctTop = pc(+d.p[top]);
@@ -2600,7 +2603,7 @@ if (GAME === "dt") {
     }
   } catch {}
   { const m = document.getElementById("minN"); if (m) m.addEventListener("change", () => paint()); }
-  { const m = document.getElementById("stopN"); if (m) m.addEventListener("change", () => paint()); }
+  { const m = document.getElementById("stopN"); if (m) m.addEventListener("change", () => { paint(); try { renderPredict(); } catch {} }); }
   // เฉพาะแอดมิน: ตรวจ role กับเซิร์ฟเวอร์ (/api/me) แล้วค่อยแสดงเมนู Lab และลูกบอล
   let lastTok = null;
   async function adminCheck(){
