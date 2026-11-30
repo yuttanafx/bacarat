@@ -117,7 +117,7 @@ th{color:var(--muted);font-weight:600}
 #drawer h2{margin:0 0 12px;font-size:1rem}
 #drawer button{display:block;width:100%;text-align:left;margin:0 0 8px;padding:12px 14px;background:var(--panel2);color:var(--fg);font-weight:600;border-radius:8px}
 #drawer button small{display:block;font-weight:400;color:var(--muted);font-size:.78rem}
-#drawer a.navlink{display:block;margin:0 0 8px;padding:12px 14px;background:var(--panel2);color:var(--fg);font-weight:600;border-radius:8px;text-decoration:none}#drawer a.navlink small{display:block;font-weight:400;color:var(--muted);font-size:.78rem}
+#drawer a.navlink[hidden]{display:none}#drawer a.navlink{display:block;margin:0 0 8px;padding:12px 14px;background:var(--panel2);color:var(--fg);font-weight:600;border-radius:8px;text-decoration:none}#drawer a.navlink small{display:block;font-weight:400;color:var(--muted);font-size:.78rem}
 #drawer button[aria-current="page"]{background:var(--green);color:#fff}
 #drawer button[aria-current="page"] small{color:#fff;opacity:.85}
 
@@ -213,7 +213,7 @@ dialog#loginDlg h2{margin:0 0 4px}#loginErr{color:var(--red);min-height:1.2em;ma
   <button data-page="data">กระดานและฐานข้อมูล<small>ชุดข้อมูล ดึงจากฐานข้อมูล Webhook ทดสอบนอกตัวอย่าง</small></button>
   <button data-page="sim">ตัวจำลองและยอดเงิน<small>ตั้งค่า เดิมพันสด จำลองจบกระดาน จำลองหลายเซสชัน</small></button>
   <button data-page="ai">AI วิเคราะห์<small>ส่งสถิติให้ AI ช่วยสรุป</small></button>
-  <a class="navlink" href="/lab" id="navLab">Lab<small>ไพ่ 8 สำรับ กรอกไพ่จริง และผลคาดการณ์</small></a>
+  <a class="navlink" href="/lab" id="navLab" hidden>Lab<small>ไพ่ 8 สำรับ กรอกไพ่จริง และผลคาดการณ์</small></a>
 </nav>
 <main>
 <div class="page" id="page-main" data-title="หน้าหลัก">
@@ -251,6 +251,19 @@ dialog#loginDlg h2{margin:0 0 4px}#loginErr{color:var(--red);min-height:1.2em;ma
         <option value="20">20 ตา</option>
         <option value="30" selected>30 ตา</option>
       </select>
+    </div>
+    <div style="max-width:260px;margin-top:10px">
+      <label for="stopN">ลูกบอล Lab: หยุดคาดการณ์เมื่อผิดติดกัน</label>
+      <select id="stopN">
+        <option value="0">ไม่หยุด</option>
+        <option value="3">3 ไม้</option>
+        <option value="4">4 ไม้</option>
+        <option value="5" selected>5 ไม้</option>
+        <option value="6">6 ไม้</option>
+        <option value="8">8 ไม้</option>
+        <option value="10">10 ไม้</option>
+      </select>
+      <div class="note">ตามสีลูกบอลแล้วผิดติดกันครบจำนวนนี้ ลูกบอลเป็นสีเทาไปจนจบกระดานนี้ (Tie ไม่นับ)</div>
     </div>
     <div style="max-width:260px;margin-top:10px">
       <label for="predSrc">ใช้ผลคาดการณ์จาก</label>
@@ -2539,16 +2552,37 @@ if (GAME === "dt") {
   let dismissed = +(sessionStorage.getItem("labBallX") || 0);
   const pc = v => (v * 100).toFixed(1) + "%";
   function paint(){
+    if (!window.__labAdmin) { el.hidden = true; return; }                          // เฉพาะแอดมิน
     let d = null; try { d = JSON.parse(localStorage.getItem(KEY) || "null"); } catch {}
-    if (!d || !d.p || !Number.isFinite(+d.p.B) || Date.now() - d.at > 6 * 3600e3 || d.at <= dismissed) { el.hidden = true; return; }
+    if (GAME !== "bac") { el.hidden = true; return; }
+    if (!d || !d.p) d = { p: { B: 0.4586, P: 0.4462, T: 0.0952 }, cnt: LAB_FRESH.split(",").map(Number), rem: 1024, n: data.length, at: 1, syn: true };   // ยังไม่เคยมีค่าจาก lab
+    if (!Number.isFinite(+d.p.B) || (!d.syn && Date.now() - d.at > 6 * 3600e3) || d.at <= dismissed) { el.hidden = true; return; }
     const need = parseInt((document.getElementById("minN") || {}).value, 10) || 0;   // ใช้ค่าเดียวกับ "แสดงคาดการณ์เมื่อมีข้อมูลอย่างน้อย"
     if ((+d.n || 0) < need) { el.hidden = true; return; }
-    const fresh = Array.isArray(d.cnt) && d.cnt.join(",") === LAB_FRESH;            // ยังไม่มีไพ่ใบไหนถูกกรอกใน Lab: ผลที่กรอกหน้าแรกไม่บอกว่าไพ่อะไรออก
-    const ev = labEV(d.p), evTxt = 'EV B ' + (ev.B * 100).toFixed(2) + '% · P ' + (ev.P * 100).toFixed(2) + '%';
-    const top = fresh ? "W" : labPick(d.p), nm = top === "B" ? "Banker" : top === "P" ? "Player" : "ยังไม่มีข้อมูลไพ่";
-    el.innerHTML = '<div class="lw"><button class="lb ' + top + '" type="button" aria-label="Lab คาดการณ์ ' + nm + (top === "W" ? "" : ' ' + pc(+d.p[top])) + '"><i>LAB</i><b>' + (top === "W" ? "—" : top) + '</b><span>' + (top === "W" ? "ไม่มีไพ่" : pc(+d.p[top])) + '</span></button><button class="lx" type="button" aria-label="ปิด">✕</button></div>' +
-      '<div class="lt">Lab · B ' + pc(+d.p.B) + ' · P ' + pc(+d.p.P) + ' · T ' + pc(+d.p.T) + '</div>' +
-      '<div class="lt">' + (top === "W" ? "กรอกไพ่ที่ออกใน Lab ลูกบอลจึงจะเปลี่ยน" : evTxt) + '</div>';
+    const fresh = Array.isArray(d.cnt) && d.cnt.join(",") === LAB_FRESH;            // ยังไม่ได้กรอกไพ่ใน Lab: ใช้สถิติจากผลที่กรอกหน้าแรกแทน
+    let top, pctTop, l1, l2;
+    if (fresh) {
+      let pB = null; try { const sq = nonTie(data); if (sq.length >= 5) pB = predictAll(sq).pB; } catch {}
+      if (pB == null) { el.hidden = true; return; }
+      top = pB >= 0.5 ? "B" : "P"; pctTop = pc(top === "B" ? pB : 1 - pB);
+      l1 = 'Lab · สถิติจากผลที่กรอก · B ' + pc(pB) + ' · P ' + pc(1 - pB);
+      l2 = "กรอกไพ่ที่ออกใน Lab เพื่อใช้ค่าไพ่ที่เหลือ";
+      // สัญญาณหยุด: ตามสีลูกบอลแล้วผิดติดกันครบ N ไม้ → เทาไปจนจบกระดานนี้ (ตาก่อนถึงเกณฑ์ไม่นับ, Tie ข้าม)
+      const N = parseInt((document.getElementById("stopN") || {}).value, 10) || 0; let run = 0, stopped = false;
+      if (N > 0) {
+        try { const pk = predPicks(); for (let i = 0; i < data.length; i++) { if (data[i] === "T") continue; const k = pk[i]; if (!k) { run = 0; continue; } if (k === data[i]) run = 0; else if (++run >= N) stopped = true; } } catch {}
+        if (stopped) { top = "W"; pctTop = "หยุด"; l1 = "Lab · ผิดติดกัน " + N + " ไม้ · หยุดคาดการณ์ในกระดานนี้"; l2 = "จบกระดาน/ล้างข้อมูลเพื่อเริ่มใหม่"; }
+        else if (run > 0) l2 = "ผิดติดกัน " + run + "/" + N + " ไม้ · " + l2;
+      }
+      try { localStorage.setItem("bacLabStat", JSON.stringify({ pB, n: data.length, at: Date.now(), stop: stopped, N, run })); } catch {}
+    } else {
+      const ev = labEV(d.p); top = labPick(d.p); pctTop = pc(+d.p[top]);
+      l1 = 'Lab · B ' + pc(+d.p.B) + ' · P ' + pc(+d.p.P) + ' · T ' + pc(+d.p.T);
+      l2 = 'EV B ' + (ev.B * 100).toFixed(2) + '% · P ' + (ev.P * 100).toFixed(2) + '%';
+    }
+    const nm = top === "B" ? "Banker" : top === "P" ? "Player" : "หยุดคาดการณ์";
+    el.innerHTML = '<div class="lw"><button class="lb ' + top + '" type="button" aria-label="Lab คาดการณ์ ' + nm + ' ' + pctTop + '"><i>LAB</i><b>' + (top === "W" ? "—" : top) + '</b><span>' + pctTop + '</span></button><button class="lx" type="button" aria-label="ปิด">✕</button></div>' +
+      '<div class="lt">' + l1 + '</div><div class="lt">' + l2 + '</div>';
     el.title = "Lab · " + (d.src || "") + " · เหลือ " + d.rem + " ใบ" + (d.beads ? " · ล่าสุด " + d.beads : "");
     el.querySelector(".lx").onclick = () => { dismissed = d.at; try { sessionStorage.setItem("labBallX", String(d.at)); } catch {} el.hidden = true; };
     el.hidden = false;
@@ -2568,6 +2602,18 @@ if (GAME === "dt") {
     }
   } catch {}
   { const m = document.getElementById("minN"); if (m) m.addEventListener("change", () => paint()); }
+  { const m = document.getElementById("stopN"); if (m) { try { const v = localStorage.getItem("bacLabStopN"); if (v !== null) m.value = v; } catch {} m.addEventListener("change", () => { try { localStorage.setItem("bacLabStopN", m.value); } catch {} paint(); }); } }
+  // เฉพาะแอดมิน: ตรวจ role กับเซิร์ฟเวอร์ (/api/me) แล้วค่อยแสดงเมนู Lab และลูกบอล
+  let lastTok = null;
+  async function adminCheck(){
+    let tok = ""; try { tok = (JSON.parse(localStorage.getItem("bacc_session") || "null") || {}).token || ""; } catch {}
+    lastTok = tok; let ok = false;
+    if (tok) { try { const r = await fetch("/api/me", { headers: { Authorization: "Bearer " + tok } }); const j = await r.json().catch(() => ({})); ok = !!(j.ok && j.user && j.user.role === "admin"); } catch {} }
+    window.__labAdmin = ok; const nav = document.getElementById("navLab"); if (nav) nav.hidden = !ok; paint();
+  }
+  window.labAdminCheck = adminCheck;
+  setInterval(() => { let t = ""; try { t = (JSON.parse(localStorage.getItem("bacc_session") || "null") || {}).token || ""; } catch {} if (t !== lastTok) adminCheck(); }, 1500);  // ล็อกอิน/ออกจากระบบ
+  adminCheck();
   window.labBallPaint = reset => { if (reset) dismissed = 0; paint(); };
   window.addEventListener("storage", e => { if (e.key === KEY || e.key === null) paint(); });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) paint(); });

@@ -55,6 +55,18 @@ th:first-child,td:first-child{text-align:left}
 @media (min-width:900px){.pop{right:28px;top:20px}.pop .lw,.pop .lb{width:96px;height:96px}.pop .lb b{font-size:1.9rem}.pop .lb span{font-size:1rem}.pop .lb i{font-size:.72rem}.pop .lt{font-size:.8rem}}
 pre{overflow-x:auto;font-size:.8rem;background:var(--sf);border:1px solid var(--bd);border-radius:8px;padding:8px}
 </style>
+<script>
+/* เฉพาะแอดมิน: ซ่อนหน้าไว้ก่อน ตรวจ role กับเซิร์ฟเวอร์ ถ้าไม่ใช่แอดมินจะพากลับหน้าแรก */
+(function(){
+  document.documentElement.style.visibility='hidden';
+  let tok='';try{tok=(JSON.parse(localStorage.getItem('bacc_session')||'null')||{}).token||''}catch(e){}
+  const back=()=>{location.replace('/')};
+  if(!tok)return back();
+  fetch('/api/me',{headers:{Authorization:'Bearer '+tok}}).then(r=>r.json()).then(j=>{
+    if(j&&j.ok&&j.user&&j.user.role==='admin')document.documentElement.style.visibility='';else back();
+  }).catch(back);
+})();
+</script>
 </head>
 <body>
 <main>
@@ -349,6 +361,14 @@ function renderPop(){
     const hp=HOOKR&&HOOKR.pred?HOOKR.pred:null,key=S.n.join(',');
     if(!hp&&POP.key!==key){POP.key=key;POP.p=sum(S.n)>=6?pred(S.n):null}
     const p=hp||POP.p;
+    let st=null;try{st=JSON.parse(localStorage.getItem('bacLabStat')||'null')}catch(e){}
+    if(!hp&&key==='128,32,32,32,32,32,32,32,32,32'&&st&&Number.isFinite(+st.pB)&&Date.now()-st.at<6*3600e3){
+      // ยังไม่ได้กรอกไพ่ใน Lab: ใช้สถิติจากผลที่กรอกหน้าแรก (ค่าเดียวกับลูกบอลหน้าแรก)
+      if(st.stop){ball=`<div class="lb W"><i>LAB</i><b>—</b><span>หยุด</span></div><div class="lt">ผิดติดกัน ${st.N} ไม้ · หยุดในกระดานนี้</div>`}
+      else{
+      const top=st.pB>=.5?'B':'P',v=top==='B'?st.pB:1-st.pB;
+      ball=`<div class="lb ${top}" title="${NM[top]}"><i>LAB</i><b>${top}</b><span>${(v*100).toFixed(1)}%</span></div><div class="lt">สถิติจากผลที่กรอก · B ${(st.pB*100).toFixed(1)} · P ${((1-st.pB)*100).toFixed(1)}</div><div class="lt">กรอกไพ่ที่ออกเพื่อใช้ค่าไพ่ที่เหลือ</div>`;}
+    }else
     if(!p)ball='<div class="lb W">ไพ่น้อย<br>สับใหม่</div>';
     else{
       const top=pickSide(p);
@@ -363,6 +383,7 @@ function render(){
   document.getElementById('view').innerHTML={sim:vSim,trk:vTrk,ana:vAna,res:vRes}[tab]();
   renderPop();
 }
+window.addEventListener('storage',e=>{if(e.key==='bacLabStat'){POP.open=true;renderPop()}});
 window.addEventListener('storage',e=>{ // ผลที่กรอกจากหน้าแรกเข้ามา -> โหลดใหม่ แล้วให้ลูกบอลเด้ง
   if(e.key!=='bacLab')return;
   try{const d=JSON.parse(e.newValue||'null');if(d&&Array.isArray(d.data)){DATA=d.data;SHOE=d.shoe||0;if(d.key)KEY=d.key;POP.open=true;POP.rec=true;render()}}catch(x){}
