@@ -45,28 +45,8 @@ th:first-child,td:first-child{text-align:left}
 .bd{display:inline-flex;width:26px;height:26px;border:2px solid currentColor;border-radius:50%;font-size:.78rem;font-weight:600;align-items:center;justify-content:center;margin:2px}
 .btn.alt.B{color:var(--B)}.btn.alt.P{color:var(--P)}.btn.alt.T{color:var(--T)}
 .in{width:100%;padding:8px;border:1px solid var(--bd);border-radius:8px;background:var(--sf);color:var(--tx);font:inherit;margin:4px 0 8px}
-.pop{position:fixed;right:max(12px,env(safe-area-inset-right,0px));top:max(10px,env(safe-area-inset-top,0px));z-index:50;display:flex;flex-direction:column;align-items:center;gap:3px}
-.pop[hidden]{display:none}
-.pop .lw{position:relative;width:74px;height:74px}.pop .lb{box-sizing:border-box;flex:none;width:74px;height:74px;border-radius:50%;border:3px solid rgba(255,255,255,.85);box-shadow:0 4px 16px rgba(0,0,0,.35);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;line-height:1.05;font-family:inherit}
-.pop .lb i{font-style:normal;font-size:.6rem;letter-spacing:.06em;opacity:.9;font-weight:600}.pop .lb b{font-size:1.35rem}.pop .lb span{font-size:.8rem;font-weight:600}
-.pop .lb.B{background:#d6455a}.pop .lb.P{background:#2563eb}.pop .lb.W{background:#7a847e;font-size:.8rem;text-align:center}
-.pop .lt{background:var(--sf);color:var(--mu);border:1px solid var(--bd);border-radius:10px;padding:0 7px;font-size:.68rem;line-height:1.5;white-space:nowrap}
-.pop .px{position:absolute;top:-4px;right:-4px;width:22px;height:22px;border-radius:50%;border:1px solid var(--bd);background:var(--sf);color:var(--mu);font:inherit;font-size:.8rem;line-height:1;padding:0;cursor:pointer}
-@media (min-width:900px){.pop{right:28px;top:20px}.pop .lw,.pop .lb{width:96px;height:96px}.pop .lb b{font-size:1.9rem}.pop .lb span{font-size:1rem}.pop .lb i{font-size:.72rem}.pop .lt{font-size:.8rem}}
 pre{overflow-x:auto;font-size:.8rem;background:var(--sf);border:1px solid var(--bd);border-radius:8px;padding:8px}
 </style>
-<script>
-/* เฉพาะแอดมิน: ซ่อนหน้าไว้ก่อน ตรวจ role กับเซิร์ฟเวอร์ ถ้าไม่ใช่แอดมินจะพากลับหน้าแรก */
-(function(){
-  document.documentElement.style.visibility='hidden';
-  let tok='';try{tok=(JSON.parse(localStorage.getItem('bacc_session')||'null')||{}).token||''}catch(e){}
-  const back=()=>{location.replace('/')};
-  if(!tok)return back();
-  fetch('/api/me',{headers:{Authorization:'Bearer '+tok}}).then(r=>r.json()).then(j=>{
-    if(j&&j.ok&&j.user&&j.user.role==='admin')document.documentElement.style.visibility='';else back();
-  }).catch(back);
-})();
-</script>
 </head>
 <body>
 <main>
@@ -75,13 +55,12 @@ pre{overflow-x:auto;font-size:.8rem;background:var(--sf);border:1px solid var(--
 <nav role="tablist" id="tabs"></nav>
 <section id="view"></section>
 </main>
-<div id="pop" class="pop" role="status" aria-live="polite" hidden></div>
 <script>
 const NAMES=['10/J/Q/K','A','2','3','4','5','6','7','8','9'];
 const LAB=v=>v===0?'10':v===1?'A':String(v);
 const BASE={B:.458597,P:.446247,T:.095156};
 const TABS=[['sim','Shoe Simulator'],['trk','Card Tracker'],['ana','Statistical Analyzer'],['res','Probability Research']];
-const fresh=()=>({n:[128,32,32,32,32,32,32,32,32,32],cur:[],curPred:null,curSrc:'real',hands:[]});
+const fresh=()=>({n:[128,32,32,32,32,32,32,32,32,32],cur:[],curPred:null,curSrc:'real',hands:[],fpos:0});
 let S=fresh(),HIST=[],tab='sim';
 const sum=a=>a.reduce((x,y)=>x+y,0);
 const pct=x=>(x*100).toFixed(2)+'%';
@@ -134,26 +113,24 @@ function add(v,src,saveSnap){
   if(saveSnap)snap();
   if(S.cur.length===0){S.curPred=pred(S.n);S.curSrc=src}
   S.n[v]--;S.cur.push(v);
-  if(!slot(S.cur)){const o=outcome(S.cur),lab=S.curSrc==='real';S.hands.push({...o,cards:S.cur.slice(),pred:S.curPred,src:S.curSrc,lab});if(lab){const en={r:o.res,src:'card',s:SHOE};DATA.push(en);saveLab();sendHook(en,S.cur.slice())}S.cur=[]}
+  if(!slot(S.cur)){const o=outcome(S.cur),lab=S.curSrc==='real'||S.curSrc==='chain';S.hands.push({...o,cards:S.cur.slice(),pred:S.curPred,src:S.curSrc,lab});if(lab){const en={r:o.res,src:S.curSrc==='chain'?'chain':'card',s:SHOE};if(S.ck)en.ck=S.ck;if(!(S.ck&&DATA.some(d=>d.ck===S.ck)))DATA.push(en);saveLab();if(S.curSrc==='real')sendHook(en,S.cur.slice())}S.cur=[]}
 }
-function draw(){let r=Math.random()*sum(S.n);for(let v=0;v<10;v++){r-=S.n[v];if(r<0)return v}return 9}
+function draw(){if(FAIR&&FAIR.locked&&!FAIR.revealed&&S.fpos<416){const q=FAIR.order[S.fpos++]%13+1;return q>=10?0:q}let r=Math.random()*sum(S.n);for(let v=0;v<10;v++){r-=S.n[v];if(r<0)return v}return 9}
 function simHand(){
-  if(sum(S.n)<6||S.cur.length)return false;
+  if(sum(S.n)<6||S.cur.length||(FAIR&&FAIR.revealed))return false;
   snap();let g=0;do{add(draw(),'sim',false)}while(S.cur.length&&g++<8);return true;
 }
 function act(a,x){
   if(a==='undo'||a==='labundo'||a==='labclear'||a==='reset')HOOKR=null;
   if(a==='deal'){for(let i=0;i<x;i++)if(!simHand())break}
   else if(a==='shoe'){while(simHand());}
-  else if(a==='card')add(x,'real',true);
+  else if(a==='card'){if(!(FAIR&&FAIR.locked&&!FAIR.revealed))add(x,'real',true)}
   else if(a==='lab'){const en={r:x,src:'manual',s:SHOE};DATA.push(en);saveLab();sendHook(en,null)}
   else if(a==='labundo'){const x=DATA.pop();hookUndo(x);saveLab()}
   else if(a==='labclear'){DATA=[];KEY=newKey();saveLab()}
   else if(a==='hooktest')sendHook(null,null,true);
   else if(a==='undo'&&HIST.length){const old=S.hands[S.hands.length-1],prev=S.hands.length;S=JSON.parse(HIST.pop());if(S.hands.length<prev&&old&&old.lab){for(let i=DATA.length-1;i>=0;i--)if(DATA[i].src==='card'){const last=i===DATA.length-1,x=DATA.splice(i,1)[0];if(last)hookUndo(x);break}saveLab()}}
-  else if(a==='reset'){S=fresh();HIST=[];SIMR=null;SHOE++;saveLab()}
-  if((a==='card'||a==='lab'||a==='labundo'||a==='undo')&&!S.cur.length){POP.open=true;POP.rec=true}
-  else if(a==='reset'||a==='labclear'){POP.open=false;POP.rec=false;pubLab.v='';try{localStorage.removeItem('bacLabPred')}catch(e){}}
+  else if(a==='reset'){S=fresh();HIST=[];SIMR=null;SHOE++;FAIR=null;VOUT='';saveLab()}
   if(AUTO&&tab==='sim'&&a!=='reset')runSim(500);else render();
 }
 function setTab(t){tab=t;render()}
@@ -167,7 +144,7 @@ function lastHand(){
   return `<div class="box"><div class="row" style="margin:0"><div><div class="note">Player (${h.pt})</div>${chips(h.P,'P')}</div><div><div class="note">Banker (${h.bt})</div>${chips(h.B,'B')}</div></div><p class="${h.res}" style="margin:8px 0 0"><b>${w}</b>${h.nat?' · ป๊อก (natural)':''}${h.P.length+h.B.length>4?' · มีใบที่สาม':''}</p></div>`;
 }
 function vSim(){const n=sum(S.n),busy=S.cur.length>0;
-  return `${shoeBar()}<div class="row"><button class="btn" onclick="act('deal',1)" ${n<6||busy?'disabled':''}>แจก 1 ตา</button><button class="btn alt" onclick="act('deal',10)" ${n<6||busy?'disabled':''}>แจก 10 ตา</button><button class="btn alt" onclick="act('shoe')" ${n<6||busy?'disabled':''}>แจกจนหมดรอง</button><button class="btn alt" onclick="act('undo')" ${HIST.length?'':'disabled'}>ย้อนกลับ</button><button class="btn alt" onclick="if(confirm('สับสำรับใหม่และล้างข้อมูลทั้งหมด?'))act('reset')">สับใหม่</button></div>${busy?'<p class="warn">มีตาที่ยังบันทึกไม่ครบใน Card Tracker ให้ใส่ไพ่ให้ครบตาก่อนจึงจะแจกจำลองได้</p>':''}${entryBox()}${labBox()}${hookBox()}${lastHand()}${liveSec()}<p class="note">สุ่มจากไพ่ที่เหลือจริงในรองไพ่ 416 ใบ (ไพ่ 10/J/Q/K นับเป็น 0 แต้ม) ตามกติกาใบที่สามมาตรฐาน ตาที่แจกจำลองจะไปอยู่ในสถิติและแบบจำลองในหน้าอื่นด้วย</p>`}
+  return `${shoeBar()}<div class="row"><button class="btn" onclick="act('deal',1)" ${n<6||busy?'disabled':''}>แจก 1 ตา</button><button class="btn alt" onclick="act('deal',10)" ${n<6||busy?'disabled':''}>แจก 10 ตา</button><button class="btn alt" onclick="act('shoe')" ${n<6||busy?'disabled':''}>แจกจนหมดรอง</button><button class="btn alt" onclick="act('undo')" ${HIST.length?'':'disabled'}>ย้อนกลับ</button><button class="btn alt" onclick="if(confirm('สับสำรับใหม่และล้างข้อมูลทั้งหมด?'))act('reset')">สับใหม่</button></div>${busy?'<p class="warn">มีตาที่ยังบันทึกไม่ครบใน Card Tracker ให้ใส่ไพ่ให้ครบตาก่อนจึงจะแจกจำลองได้</p>':''}${entryBox()}${labBox()}${hookBox()}${fairBox()}${audBox()}${chainBox()}${lastHand()}${liveSec()}<p class="note">สุ่มจากไพ่ที่เหลือจริงในรองไพ่ 416 ใบ (ไพ่ 10/J/Q/K นับเป็น 0 แต้ม) ตามกติกาใบที่สามมาตรฐาน ตาที่แจกจำลองจะไปอยู่ในสถิติและแบบจำลองในหน้าอื่นด้วย</p>`}
 function vTrk(){
   const nxt=slot(S.cur),lbl=['Player 1','Banker 1','Player 2','Banker 2','Player 3','Banker 3'];
   let slots='';
@@ -199,7 +176,7 @@ function vRes(){
     const ll=a=>-Math.log(Math.max(a,1e-9)),m=sc.reduce((s,h)=>s+ll(h.pred[h.res]),0)/sc.length,b=sc.reduce((s,h)=>s+ll(BASE[h.res]),0)/sc.length;
     const br=(f,h)=>['B','P','T'].reduce((s,k)=>s+(f[k]-(h.res===k?1:0))**2,0);
     const mb=sc.reduce((s,h)=>s+br(h.pred,h),0)/sc.length,bb=sc.reduce((s,h)=>s+br(BASE,h),0)/sc.length;
-    const nt=sc.filter(h=>h.res!=='T'),hit=nt.filter(h=>pickSide(h.pred)===h.res).length,bk=nt.filter(h=>h.res==='B').length;
+    const nt=sc.filter(h=>h.res!=='T'),hit=nt.filter(h=>(h.pred.B>=h.pred.P?'B':'P')===h.res).length,bk=nt.filter(h=>h.res==='B').length;
     const last=sc.slice(-8).reverse().map(h=>`<tr><td class="${h.res}">${h.res}</td><td>${pct(h.pred.B)}</td><td>${pct(h.pred.P)}</td><td>${pct(h.pred.T)}</td></tr>`).join('');
     sec=`<h2>แบบจำลองเทียบผลจริง (${sc.length} ตา)</h2><div class="wrap"><table><thead><tr><th>ตัวชี้วัด</th><th>จากไพ่ที่เหลือ</th><th>ค่าคงที่ทฤษฎี</th></tr></thead><tbody><tr><td>Log-loss (ต่ำ = ดี)</td><td>${m.toFixed(4)}</td><td>${b.toFixed(4)}</td></tr><tr><td>Brier score (ต่ำ = ดี)</td><td>${mb.toFixed(4)}</td><td>${bb.toFixed(4)}</td></tr><tr><td>ทายฝั่ง B/P ถูก (ไม่นับเสมอ)</td><td>${nt.length?pct(hit/nt.length):'–'}</td><td>${nt.length?pct(bk/nt.length)+' (ทาย B ตลอด)':'–'}</td></tr></tbody></table></div><p class="note">ความน่าจะเป็นของแต่ละตาคำนวณก่อนแจกใบแรกของตานั้น จากไพ่ที่เหลือ ไม่ได้เห็นผลล่วงหน้า ถ้าตัวเลขสองคอลัมน์ใกล้กันมาก แปลว่าไพ่ที่ออกไปแล้วแทบไม่เปลี่ยนโอกาสของตาถัดไป ควรมีข้อมูลหลายสำรับก่อนสรุปอะไร</p><h2>ตาล่าสุด: คาดการณ์ก่อนแจก</h2><div class="wrap"><table><thead><tr><th>ผลจริง</th><th>P(B)</th><th>P(P)</th><th>P(T)</th></tr></thead><tbody>${last}</tbody></table></div>`}
   const gap=p?['B','P','T'].map(k=>`<td class="${k}">${pct(p[k])}<div class="note">ทฤษฎี ${pct(BASE[k])}</div></td>`).join(''):'';
@@ -248,8 +225,6 @@ let HOOK={mode:'local',url:'',token:''},HOOKR=null,HOOKLOG=[],HID=0;
 try{const h=JSON.parse(localStorage.getItem('bacHook')||'null');if(h)HOOK={...HOOK,...h}}catch(e){}
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const NM={B:'Banker',P:'Player',T:'Tie'};
-// เลือกฝั่งที่เสียเปรียบน้อยกว่าตามค่าจ่ายจริง (Banker 0.95, Player 1) เทียบความน่าจะเป็นตรง ๆ จะได้ Banker เกือบทุกครั้ง
-const EVB=p=>0.95*p.B-p.P,EVP=p=>p.P-p.B,pickSide=p=>EVB(p)>=EVP(p)?'B':'P',evTxt=p=>'EV B '+(EVB(p)*100).toFixed(2)+'% · P '+(EVP(p)*100).toFixed(2)+'%';
 function setHook(k,v){HOOK[k]=v;try{localStorage.setItem('bacHook',JSON.stringify(HOOK))}catch(e){}render()}
 function newKey(){return Date.now().toString(36)+Math.random().toString(36).slice(2,5)}
 const shoeId=s=>'lab'+KEY+'_'+s;
@@ -295,7 +270,7 @@ function sendHook(en,cards,isTest){
     const p=parsePred(j);HOOKR={status:p?'ok':'noPred',payload,resp:j||t.slice(0,300),pred:p,ms:ms(),mode:'ext'};
   }))
   .catch(e=>{if(id===HID)HOOKR={status:'err',payload,err:String(e.message||e),pred:null,mode:'ext'}})
-  .finally(()=>{clearTimeout(to);const a=document.activeElement;if(id===HID){if(tab==='sim'&&!(a&&a.tagName==='INPUT'))render();else renderPop()}});
+  .finally(()=>{clearTimeout(to);const a=document.activeElement;if(id===HID&&tab==='sim'&&!(a&&a.tagName==='INPUT'))render()});
 }
 function hookBox(){
   const ext=HOOK.mode==='ext',r=HOOKR;let st;
@@ -309,7 +284,7 @@ function hookBox(){
   let acc='';
   if(HOOKLOG.length){const L=HOOKLOG,ll=(f,k)=>-Math.log(Math.max(f[k],1e-9));
     const m=L.reduce((s,x)=>s+ll(x.pred,x.res),0)/L.length,b=L.reduce((s,x)=>s+ll(BASE,x.res),0)/L.length;
-    const nt=L.filter(x=>x.res!=='T'),hit=nt.filter(x=>pickSide(x.pred)===x.res).length;
+    const nt=L.filter(x=>x.res!=='T'),hit=nt.filter(x=>(x.pred.B>=x.pred.P?'B':'P')===x.res).length;
     acc=`<p class="note">เทียบคาดการณ์จากฮุกกับผลจริง ${L.length} ตา: Log-loss ${m.toFixed(4)} (ค่าคงที่ทฤษฎี ${b.toFixed(4)}) · ทายฝั่ง B/P ถูก ${nt.length?pct(hit/nt.length):'–'}</p>`}
   return `<h2>ฮุก: ส่งผลไปคำนวณ แล้วรับคาดการณ์กลับ</h2><p class="note">ทุกครั้งที่บันทึกผลหนึ่งตา ระบบส่งผลและไพ่ที่เหลือไปที่ฮุก แล้วแสดงคำนวณที่ส่งกลับเป็นผลคาดการณ์ตาถัดไป</p><div class="box"><label class="note" for="hkMode">โหมดฮุก</label><select id="hkMode" class="in" onchange="setHook('mode',this.value)"><option value="local" ${ext?'':'selected'}>ฮุกในหน้านี้ (คำนวณในเบราว์เซอร์)</option><option value="ext" ${ext?'selected':''}>ส่งไป URL ภายนอก (POST JSON)</option></select>${ext?`<label class="note" for="hkUrl">URL ฮุก</label><input id="hkUrl" class="in" type="url" placeholder="เว้นว่าง = เว็บเดียวกับหน้านี้ (/api/hook3)" value="${esc(HOOK.url)}" onchange="setHook('url',this.value.trim())"><label class="note" for="hkTok">โทเคน (ไม่บังคับ)</label><input id="hkTok" class="in" type="password" autocomplete="off" value="${esc(HOOK.token)}" onchange="setHook('token',this.value)">`:''}<button class="btn alt" onclick="act('hooktest')">ทดสอบฮุก</button></div>${st}${acc}`;
 }
@@ -329,65 +304,148 @@ function entryBox(){
   return `<h2>กดไพ่ที่แจกจริง</h2><div class="box"><div class="note">ใบถัดไป: <b>${nm}</b>${S.cur.length?' · ไพ่ในตานี้แล้ว:':''}</div><div style="margin-top:6px">${slots}</div></div><div class="keys">${keys}</div><p class="note">* 10/J/Q/K รวมเป็น 0 แต้ม ใส่ตามลำดับแจก P1 → B1 → P2 → B2 แล้วใบที่สามถ้ามี เมื่อจบตา ระบบคำนวณคาดการณ์และจำลองไพ่ที่เหลือให้ทันที</p>`;
 }
 function liveSec(){
-  const t=`<label class="note" style="display:block"><input type="checkbox" ${POP.on?'checked':''} onchange="setPop(this.checked)"> แสดงป๊อปอัพผลคาดการณ์เล็ก ๆ เมื่อบันทึกผลแต่ละตา</label>`+`<label class="note"><input type="checkbox" ${AUTO?'checked':''} onchange="AUTO=this.checked;if(AUTO)runSim(500);else render()"> จำลองอัตโนมัติทุกครั้งที่จบตา (500 สำรับ)</label>`;
+  const t=`<label class="note"><input type="checkbox" ${AUTO?'checked':''} onchange="AUTO=this.checked;if(AUTO)runSim(500);else render()"> จำลองอัตโนมัติทุกครั้งที่จบตา (500 สำรับ)</label>`;
   if(S.cur.length)return `<h2>ผลคาดการณ์</h2><p class="note">กำลังบันทึกตา รอใส่ไพ่ครบทุกใบจึงจะคำนวณใหม่</p>${t}`;
   if(sum(S.n)<6)return `<p class="note">ไพ่เหลือน้อยเกินไป กด “สับใหม่” เพื่อเริ่มใหม่</p>`;
   const p=pred(S.n);
   const c=['B','P','T'].map(k=>`<div class="${k}"><div class="big">${pct(p[k])}</div><span class="note">${{B:'Banker',P:'Player',T:'Tie'}[k]} · ทฤษฎี ${pct(BASE[k])}</span></div>`).join('');
   return `<h2>ผลคาดการณ์ตาถัดไป (จากไพ่ที่เหลือ)</h2><div class="cols box">${c}</div>${t}${simSec()}`;
 }
-/* ----- ป๊อปอัพผลคาดการณ์ตาถัดไป (ลอยมุมจอ ดูได้ทุกแท็บ) ----- */
-let POP={on:true,open:false,key:'',p:null};
-try{if(localStorage.getItem('bacPop')==='0')POP.on=false}catch(e){}
-function setPop(on){POP.on=on;POP.open=on&&POP.open;try{localStorage.setItem('bacPop',on?'1':'0')}catch(e){}render()}
-function closePop(){POP.open=false;renderPop()}
-function pubLab(){ // แชร์ผลคาดการณ์ล่าสุดให้หน้าหลัก (เว็บเดียวกัน) แสดงเป็นแถบเล็ก
+/* ===== keccak-256 (ไม่พึ่งไลบรารี) + รองไพ่ตรวจสอบได้ (commit-reveal) + ติดตามผลจากเชน ===== */
+const KM=(1n<<64n)-1n,rl=(x,n)=>n?((x<<BigInt(n))|(x>>BigInt(64-n)))&KM:x;
+const KRC=[0x1n,0x8082n,0x800000000000808an,0x8000000080008000n,0x808bn,0x80000001n,0x8000000080008081n,0x8000000000008009n,0x8an,0x88n,0x80008009n,0x8000000an,0x8000808bn,0x800000000000008bn,0x8000000000008089n,0x8000000000008003n,0x8000000000008002n,0x8000000000000080n,0x800an,0x800000008000000an,0x8000000080008081n,0x8000000000008080n,0x80000001n,0x8000000080008008n];
+const KRO=[[0,36,3,41,18],[1,44,10,45,2],[62,6,43,15,61],[28,55,25,21,56],[27,20,39,8,14]];
+function keccak(m){
+  const s=Array(25).fill(0n),R=136,n=Math.floor(m.length/R)+1,p=new Uint8Array(n*R);p.set(m);p[m.length]^=1;p[n*R-1]^=0x80;
+  for(let o=0;o<n*R;o+=R){
+    for(let i=0;i<R/8;i++){let v=0n;for(let k=7;k>=0;k--)v=(v<<8n)|BigInt(p[o+i*8+k]);s[i]^=v}
+    for(let r=0;r<24;r++){
+      const C=[0,1,2,3,4].map(x=>s[x]^s[x+5]^s[x+10]^s[x+15]^s[x+20]);
+      for(let x=0;x<5;x++){const d=C[(x+4)%5]^rl(C[(x+1)%5],1);for(let y=0;y<25;y+=5)s[y+x]^=d}
+      const B=Array(25);for(let x=0;x<5;x++)for(let y=0;y<5;y++)B[y+5*((2*x+3*y)%5)]=rl(s[x+5*y],KRO[x][y]);
+      for(let y=0;y<25;y+=5)for(let x=0;x<5;x++)s[y+x]=B[y+x]^((~B[y+(x+1)%5]&KM)&B[y+(x+2)%5]);
+      s[0]^=KRC[r]}}
+  const out=new Uint8Array(32);for(let i=0;i<4;i++)for(let k=0;k<8;k++)out[i*8+k]=Number((s[i]>>BigInt(8*k))&0xffn);return out;
+}
+const hx=u=>'0x'+[...u].map(b=>b.toString(16).padStart(2,'0')).join('');
+const isH32=t=>/^0x[0-9a-f]{64}$/i.test(String(t).trim());
+const fromHex=t=>Uint8Array.from(String(t).trim().slice(2).match(/../g),x=>parseInt(x,16));
+const b32=t=>isH32(t)?fromHex(t):keccak(new TextEncoder().encode(String(t).trim()));   // ข้อความ -> keccak (เหมือน ethers.id)
+function fairOrder(sv,cl,sh){
+  let h=keccak(Uint8Array.from([...sv,...cl,...sh]));const a=Array.from({length:416},(_,i)=>i);
+  for(let i=415;i>0;i--){const m=new Uint8Array(64);m.set(h);m[62]=i>>8;m[63]=i&255;h=keccak(m);const j=Number(BigInt(hx(h))%BigInt(i+1));[a[i],a[j]]=[a[j],a[i]]}
+  return a;
+}
+let FAIR=null,VIN={},VOUT='';
+function verifyFair(v){
   try{
-    if(!POP.rec||S.cur.length)return;
-    const hp=HOOKR&&HOOKR.pred?HOOKR.pred:null,p=hp||(sum(S.n)>=6?pred(S.n):null);
-    if(!p){localStorage.removeItem('bacLabPred');return}
-    const last=DATA[DATA.length-1],src=hp?(HOOKR.mode==='local'?'ฮุกในหน้านี้':'ฮุกภายนอก'):'คำนวณใน lab';
-    const v=JSON.stringify({p:{B:p.B,P:p.P,T:p.T},src,rem:sum(S.n),cnt:S.n.slice(),last:last?last.r:'',n:DATA.length,beads:DATA.slice(-6).map(d=>d.r).join('')});
-    if(pubLab.v!==v){pubLab.v=v;localStorage.setItem('bacLabPred',JSON.stringify({...JSON.parse(v),at:Date.now()}))}
-  }catch(e){}
+    if(!isH32(v.sv))throw new Error('serverSeed ต้องเป็น hex 32 ไบต์ (0x + 64 ตัว)');
+    const sv=fromHex(v.sv),cm=hx(keccak(sv)),order=fairOrder(sv,b32(v.cl||''),b32(v.sh||''));
+    const seq=[].concat(...S.hands.map(h=>h.cards),S.cur);let bad=-1;
+    for(let k=0;k<seq.length;k++){const q=order[k]%13+1;if(seq[k]!==(q>=10?0:q)){bad=k;break}}
+    const want=bad<0?'':(()=>{const q=order[bad]%13+1;return LAB(q>=10?0:q)})();
+    return `commit ที่คำนวณจาก serverSeed = ${cm}\n`+(v.cm?(v.cm.trim().toLowerCase()===cm?'✓ ตรงกับ commit ที่ให้ไว้':'✗ ไม่ตรงกับ commit ที่ให้ไว้ (serverSeed ถูกเปลี่ยนหลัง commit)'):'(ไม่ได้ใส่ commit เทียบ)')+`\nไพ่ที่แจกในหน้านี้ ${seq.length} ใบ: `+(seq.length?(bad<0?'✓ ตรงกับลำดับรองที่สับจาก seed ทุกใบ':`✗ ใบที่ ${bad+1} ไม่ตรง (ได้ ${LAB(seq[bad])} แต่รองกำหนดเป็น ${want})`):'ยังไม่มีไพ่ให้เทียบ');
+  }catch(e){return 'ตรวจสอบไม่ได้: '+e.message}
 }
-function renderPop(){
-  const el=document.getElementById('pop');if(!el)return;
-  pubLab();
-  if(!POP.on||!POP.open){el.hidden=true;return}
-  let ball;
-  if(S.cur.length)ball=`<div class="lb W">กำลังกรอก<br>${S.cur.length} ใบ</div>`;
-  else{
-    const hp=HOOKR&&HOOKR.pred?HOOKR.pred:null,key=S.n.join(',');
-    if(!hp&&POP.key!==key){POP.key=key;POP.p=sum(S.n)>=6?pred(S.n):null}
-    const p=hp||POP.p;
-    let st=null;try{st=JSON.parse(localStorage.getItem('bacLabStat')||'null')}catch(e){}
-    if(!hp&&key==='128,32,32,32,32,32,32,32,32,32'&&st&&Number.isFinite(+st.pB)&&Date.now()-st.at<6*3600e3){
-      // ยังไม่ได้กรอกไพ่ใน Lab: ใช้สถิติจากผลที่กรอกหน้าแรก (ค่าเดียวกับลูกบอลหน้าแรก)
-      if(st.stop){ball=`<div class="lb W"><i>LAB</i><b>—</b><span>หยุด</span></div><div class="lt">ผิดติดกัน ${st.N} ไม้ · หยุดในกระดานนี้</div>`}
-      else{
-      const top=st.pB>=.5?'B':'P',v=top==='B'?st.pB:1-st.pB;
-      ball=`<div class="lb ${top}" title="${NM[top]}"><i>LAB</i><b>${top}</b><span>${(v*100).toFixed(1)}%</span></div><div class="lt">สถิติจากผลที่กรอก · B ${(st.pB*100).toFixed(1)} · P ${((1-st.pB)*100).toFixed(1)}</div><div class="lt">กรอกไพ่ที่ออกเพื่อใช้ค่าไพ่ที่เหลือ</div>`;}
-    }else
-    if(!p)ball='<div class="lb W">ไพ่น้อย<br>สับใหม่</div>';
-    else{
-      const top=pickSide(p);
-      ball=`<div class="lb ${top}" title="${NM[top]}"><i>LAB</i><b>${top}</b><span>${pct(p[top]).replace('.00','')}</span></div><div class="lt">Lab · B ${(p.B*100).toFixed(1)} · P ${(p.P*100).toFixed(1)} · T ${(p.T*100).toFixed(1)}</div><div class="lt">${evTxt(p)}</div>`;
+function fairStart(){
+  if(CH.on){alert('ปิดการติดตามจากเชนก่อน');return}
+  const sv=crypto.getRandomValues(new Uint8Array(32));
+  FAIR={sv,commit:hx(keccak(sv)),shoeText:'LAB_'+Date.now().toString(36),locked:false,revealed:false};VIN={sh:FAIR.shoeText,cm:FAIR.commit};VOUT='';render();
+}
+function fairLock(){
+  try{
+    if(!(VIN.cl||'').trim())throw new Error('ใส่ client seed ก่อน');
+    S=fresh();HIST=[];SIMR=null;SHOE++;saveLab();
+    FAIR.clText=VIN.cl.trim();FAIR.order=fairOrder(FAIR.sv,b32(FAIR.clText),b32(FAIR.shoeText));FAIR.locked=true;
+  }catch(e){alert(e.message)}render();
+}
+function fairReveal(){FAIR.revealed=true;audAdd(hx(FAIR.sv),FAIR.commit);VIN={sh:FAIR.shoeText,sv:hx(FAIR.sv),cl:FAIR.clText,cm:FAIR.commit};VOUT=verifyFair(VIN);render()}
+function runVerify(){VOUT=verifyFair(VIN);render()}
+function fairBox(){
+  const f=FAIR,v=VIN,inp=(k,l,ph)=>`<label class="note" for="v_${k}">${l}</label><input id="v_${k}" class="in" placeholder="${ph}" value="${esc(v[k]||'')}" onchange="VIN['${k}']=this.value">`;
+  let a;
+  if(!f)a='<button class="btn alt" onclick="fairStart()">1. สร้าง commit</button>';
+  else if(!f.locked)a=`<p class="note">commit (ส่งให้ผู้เล่นหรือบันทึกลงเชนก่อนเริ่ม)<br><code>${f.commit}</code><br>ชื่อรอง <code>${esc(f.shoeText)}</code></p>${inp('cl','client seed (ข้อความอะไรก็ได้ ควรมาจากผู้เล่น)','')}<button class="btn alt" onclick="fairLock()">2. ล็อก client seed และสับไพ่</button>`;
+  else if(!f.revealed)a=`<p class="note">รองถูกผูกกับ commit แล้ว กดปุ่ม “แจก” ด้านบนเพื่อแจกจากรองนี้ (ใช้ไปแล้ว ${S.fpos}/416 ใบ) ระหว่างนี้กดไพ่เองไม่ได้</p><button class="btn alt" onclick="fairReveal()">3. เปิดเผย serverSeed และตรวจสอบ</button>`;
+  else a='<p class="note">เปิดเผย serverSeed แล้ว รองนี้แจกต่อไม่ได้ กด “สับใหม่” เพื่อเริ่มรองใหม่</p>';
+  return `<h2>รองไพ่ตรวจสอบได้ (commit-reveal)</h2><p class="note">ผู้แจกผูกรองกับค่าแฮชก่อน ผู้เล่นเติม client seed แล้วจึงแจก เมื่อเปิดเผย serverSeed ใครก็คำนวณซ้ำและตรวจได้ว่าไพ่ทุกใบตรงกับรองที่ผูกไว้</p><div class="box">${a}</div><details><summary class="note">ตัวตรวจสอบอิสระ (วาง seed จากแหล่งใดก็ได้ รวมถึงจากเชน)</summary>${inp('sh','ชื่อรอง หรือ shoeId (0x…)','LAB_xxxx')}${inp('sv','serverSeed (0x…)','0x…')}${inp('cl','client seed (ข้อความ หรือ 0x…)','')}${inp('cm','commit (ไม่บังคับ)','0x…')}<button class="btn alt" onclick="runVerify()">ตรวจสอบกับไพ่ที่แจกในหน้านี้</button></details>${VOUT?`<pre>${esc(VOUT)}</pre>`:''}`;
+}
+const CABI=['event HandDealt(bytes32 indexed shoeId, uint16 indexed round, uint16[] player, uint16[] banker, uint8 playerTotal, uint8 bankerTotal, uint8 result, uint16 remaining, uint8[10] left)','event ClientSeedSet(bytes32 indexed shoeId, address indexed player, bytes32 clientSeed)','event Revealed(bytes32 indexed shoeId, bytes32 serverSeed, bytes32 seed, bool verified, uint16 cardsUsed)'];
+const CH=Object.assign({rpc:'',addr:'',start:'0',wallet:false,fin:true,conf:3},(()=>{try{return JSON.parse(localStorage.getItem('bacCh')||'{}')}catch(e){return{}}})(),{on:false,msg:'',n:0,mis:0,shoe:null,next:0});
+let CHT=null,CHP=null;
+function chSet(k,v){CH[k]=v;try{localStorage.setItem('bacCh',JSON.stringify({rpc:CH.rpc,addr:CH.addr,start:CH.start,wallet:CH.wallet,fin:CH.fin}))}catch(e){}render()}
+function loadEthers(){return window.ethers?Promise.resolve():new Promise((ok,no)=>{const e=document.createElement('script');e.src='https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.2/ethers.umd.min.js';e.onload=ok;e.onerror=()=>no(new Error('โหลด ethers ไม่ได้'));document.head.appendChild(e)})}
+async function qf(f,a,b){const o=[];for(let x=a;x<=b;x+=2000)o.push(...await CH.ct.queryFilter(f,x,Math.min(x+1999,b)));return o}
+async function chainStart(){
+  if(FAIR&&FAIR.locked&&!FAIR.revealed){alert('เปิดเผยรองตรวจสอบได้ในเครื่องก่อน');return}
+  try{
+    await loadEthers();CHP=CH.wallet?new ethers.BrowserProvider(window.ethereum):new ethers.JsonRpcProvider(CH.rpc);
+    CH.ct=new ethers.Contract(CH.addr,CABI,CHP);CH.next=+CH.start||0;CH.n=0;CH.mis=0;CH.shoe=null;CH.on=true;CH.msg='เริ่มติดตาม';FAIR=null;chainTick();
+  }catch(e){CH.msg='เริ่มไม่ได้: '+e.message}
+  render();
+}
+function chainStop(){CH.on=false;clearTimeout(CHT);CH.msg='หยุดแล้ว';render()}
+function chainFeed(ev){
+  const a=ev.args,key=a.shoeId+':'+Number(a.round);
+  if(CH.shoe!==a.shoeId){CH.shoe=a.shoeId;S=fresh();HIST=[];SIMR=null;SHOE++;saveLab()}
+  const p=a.player.map(Number),b=a.banker.map(Number),o=[p[0],b[0],p[1],b[1]];if(p[2]!==undefined)o.push(p[2]);if(b[2]!==undefined)o.push(b[2]);
+  S.cur=[];S.ck=key;o.forEach(i=>{const q=i%13+1;add(q>=10?0:q,'chain',false)});S.ck=null;CH.n++;
+  if(S.n.some((x,i)=>x!==Number(a.left[i])))CH.mis++;
+}
+async function chainTick(){
+  clearTimeout(CHT);if(!CH.on)return;
+  const before=CH.msg+CH.n;
+  try{
+    const head=CH.fin?((await CHP.getBlock('finalized'))||{number:-1}).number:(await CHP.getBlockNumber())-CH.conf;
+    if(head>=CH.next){
+      const hs=await qf(CH.ct.filters.HandDealt(),CH.next,head);hs.sort((x,y)=>x.blockNumber-y.blockNumber||x.index-y.index);hs.forEach(chainFeed);
+      for(const rv of await qf(CH.ct.filters.Revealed(),CH.next,head)){
+        const a=rv.args;audAdd(a.serverSeed,'');if(a.shoeId!==CH.shoe)continue;
+        const cs=await qf(CH.ct.filters.ClientSeedSet(a.shoeId),+CH.start||0,rv.blockNumber);
+        VIN={sh:a.shoeId,sv:a.serverSeed,cl:cs.length?cs[0].args.clientSeed:'',cm:''};
+        VOUT=verifyFair(VIN)+`\nสัญญาบนเชนรายงาน verified = ${a.verified} (ตรวจไพ่ ${Number(a.cardsUsed)} ใบ)`;
+      }
+      CH.next=head+1;
     }
-  }
-  el.innerHTML=ball.replace(/(<div class="lb[^>]*>.*?<\/div>)/,'<div class="lw">$1<button class="px" onclick="closePop()" aria-label="ปิดป๊อปอัพ">✕</button></div>');
-  el.hidden=false;
+    CH.msg=`ติดตามอยู่ · อ่านถึงบล็อก ${CH.next-1} · ได้ ${CH.n} ตา`+(CH.mis?` · ไพ่เหลือไม่ตรงกับเชน ${CH.mis} ตา`:'');
+  }catch(e){CH.msg='ผิดพลาด: '+e.message}
+  if(before!==CH.msg+CH.n||VOUT)render();
+  CHT=setTimeout(chainTick,4000);
 }
+function chainBox(){
+  const f=(k,l,ph)=>`<label class="note" for="c_${k}">${l}</label><input id="c_${k}" class="in" placeholder="${ph}" value="${esc(CH[k])}" onchange="chSet('${k}',this.value.trim())">`;
+  return `<h2>ติดตามผลจากเชน (สด)</h2><p class="note">อ่าน event HandDealt จากสัญญา EightDeckShoe หรือ CommitRevealShoe แล้วนำไพ่เข้าหน้านี้ทันที ใช้ได้เมื่อเปิดหน้านี้จากเว็บของคุณเอง (หน้าที่เปิดบน claude.ai เรียก RPC ภายนอกไม่ได้)</p><div class="box">${CH.wallet?'':f('rpc','RPC URL','https://rpc-amoy.polygon.technology')}${f('addr','ที่อยู่สัญญา','0x…')}${f('start','บล็อกที่ deploy สัญญา','0')}<label class="note"><input type="checkbox" ${CH.wallet?'checked':''} onchange="chSet('wallet',this.checked)"> ใช้ RPC ของกระเป๋า (MetaMask) แทน URL</label><br><label class="note"><input type="checkbox" ${CH.fin?'checked':''} onchange="chSet('fin',this.checked)"> เชื่อเฉพาะบล็อก finalized</label><div class="row">${CH.on?'<button class="btn alt" onclick="chainStop()">หยุดติดตาม</button>':'<button class="btn alt" onclick="chainStart()">เริ่มติดตามจากเชน</button>'}</div><p class="note" style="margin:0">${esc(CH.msg||'ยังไม่ได้เริ่ม')}</p></div>`;
+}
+/* ===== ตรวจความสุ่มของ seed ผู้แจก ===== */
+let AUD={txt:(()=>{try{return localStorage.getItem('bacAud')||''}catch(e){return''}})(),out:''};
+function audAdd(sv,cm){if(AUD.txt.includes(sv))return;AUD.txt+=(AUD.txt&&!AUD.txt.endsWith('\n')?'\n':'')+sv+(cm?' '+cm:'')+'\n';try{localStorage.setItem('bacAud',AUD.txt)}catch(e){}}
+function audParse(t){return t.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const[a,b]=l.split(/[\s,;]+/);if(!(/^0x[0-9a-f]{1,64}$/i.test(a)||/^\d+$/.test(a)))throw new Error('อ่านค่าไม่ได้: '+a.slice(0,20));return{n:BigInt(a),cm:b&&isH32(b)?b.toLowerCase():''}})}
+const toB32=n=>Uint8Array.from(n.toString(16).padStart(64,'0').match(/../g),x=>parseInt(x,16));
+function audRun(){
+  try{
+    const L=audParse(AUD.txt),N=L.length;if(N<2)throw new Error('ใส่ seed อย่างน้อย 2 ค่า (แนะนำ 20 ค่าขึ้นไป)');
+    const o=[],fl=[],dup=N-new Set(L.map(x=>x.n)).size;if(dup)fl.push(`seed ซ้ำกัน ${dup} ค่า`);
+    const small=L.filter(x=>x.n<(1n<<64n)).length;if(small)fl.push(`มี seed ค่าน้อยกว่า 2^64 อยู่ ${small} ค่า (บิตสูงเป็นศูนย์ ค้นหาได้)`);
+    o.push(`จำนวน seed ${N} · ความยาวบิตต่ำสุด ${Math.min(...L.map(x=>x.n.toString(2).length))} (seed สุ่มจริงควรได้ราว 250-256)`);
+    const d=L.slice(1).map((x,i)=>x.n-L[i].n),ad=d.map(v=>v<0n?-v:v),near=ad.filter(v=>v<(1n<<32n)).length;
+    if(near>=Math.max(1,(N-1)/2))fl.push(`seed ที่อยู่ติดกันห่างกันน้อยกว่า 2^32 อยู่ ${near}/${N-1} คู่ (คล้ายตัวนับ)`);
+    if(N>2&&d.every(v=>v===d[0]))fl.push('ผลต่างของ seed ทุกคู่เท่ากัน (ตัวนับเชิงเส้น)');
+    let ch=0;for(let i=1;i<N;i++)if(L[i].n===BigInt(hx(keccak(toB32(L[i-1].n)))))ch++;
+    if(ch)fl.push(`seed ถัดไปคำนวณได้จากรองก่อนหน้าด้วย keccak ${ch}/${N-1} คู่ (ทายรองต่อไปล่วงหน้าได้)`);
+    const wc=L.filter(x=>x.cm);if(wc.length){const bad=wc.filter(x=>hx(keccak(toB32(x.n)))!==x.cm).length;o.push(`ตรวจ commit ${wc.length} ค่า: ไม่ตรง ${bad}`);if(bad)fl.push(`commit ไม่ตรงกับ serverSeed ${bad} ค่า`)}
+    const cnt=Array(256).fill(0);L.forEach(x=>{for(let b=0;b<256;b++)if((x.n>>BigInt(b))&1n)cnt[b]++});
+    const ones=cnt.reduce((a,b)=>a+b,0),z=(ones-128*N)/(8*Math.sqrt(N)),zs=cnt.map(c=>(c-N/2)/(Math.sqrt(N)/2)),zm=Math.max(...zs.map(Math.abs)),bi=zs.findIndex(v=>Math.abs(v)===zm);
+    o.push(`สัดส่วนบิต 1 รวม ${(ones/(256*N)*100).toFixed(2)}% (z = ${z.toFixed(2)}) · บิตที่เอนเอียงสุด ตำแหน่ง ${bi} (z = ${zs[bi].toFixed(2)})`);
+    if(N>=20){if(Math.abs(z)>4)fl.push('สัดส่วนบิต 1 รวมเบี่ยงจาก 50% มากผิดปกติ');if(zm>4.5)fl.push(`บิตตำแหน่ง ${bi} เอนเอียงผิดปกติ`)}else o.push('(seed น้อยกว่า 20 ค่า การทดสอบบิตยังไม่มีน้ำหนัก)');
+    AUD.out=o.join('\n')+'\n\n'+(fl.length?'พบสัญญาณน่าสงสัย:\n- '+fl.join('\n- '):'ไม่พบสัญญาณอ่อนแอที่ตรวจได้ (ไม่ได้พิสูจน์ว่าสุ่มจริง)');
+  }catch(e){AUD.out='ตรวจไม่ได้: '+e.message}
+  render();
+}
+function audBox(){return `<h2>ตรวจความสุ่มของ seed ผู้แจก</h2><p class="note">วาง serverSeed ที่ถูกเปิดเผยแล้วของหลายรอง บรรทัดละค่า (ใส่ commit ต่อท้ายได้) ระบบหาร่องรอยที่ทำให้ทายรองถัดไปได้ เช่น seed ค่าน้อย ตัวนับ ห่วงโซ่แฮช หรือบิตเอนเอียง seed ที่เปิดเผยในหน้านี้จะถูกเพิ่มให้เอง</p><details${AUD.txt?' open':''}><summary class="note">รายการ seed</summary><textarea id="aud" class="in" rows="6" style="font:12px monospace" onchange="AUD.txt=this.value;try{localStorage.setItem('bacAud',AUD.txt)}catch(e){}">${esc(AUD.txt)}</textarea><button class="btn alt" onclick="audRun()">ตรวจ</button></details>${AUD.out?`<pre>${esc(AUD.out)}</pre>`:''}`}
 function render(){
   document.getElementById('tabs').innerHTML=TABS.map(([k,l])=>`<button role="tab" aria-selected="${k===tab}" onclick="setTab('${k}')">${l}</button>`).join('');
   document.getElementById('view').innerHTML={sim:vSim,trk:vTrk,ana:vAna,res:vRes}[tab]();
-  renderPop();
 }
-window.addEventListener('storage',e=>{if(e.key==='bacLabStat'){POP.open=true;renderPop()}});
-window.addEventListener('storage',e=>{ // ผลที่กรอกจากหน้าแรกเข้ามา -> โหลดใหม่ แล้วให้ลูกบอลเด้ง
-  if(e.key!=='bacLab')return;
-  try{const d=JSON.parse(e.newValue||'null');if(d&&Array.isArray(d.data)){DATA=d.data;SHOE=d.shoe||0;if(d.key)KEY=d.key;POP.open=true;POP.rec=true;render()}}catch(x){}
-});
 render();
 </script>
 </body>
